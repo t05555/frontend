@@ -161,7 +161,7 @@ export default function Admin() {
           const message = `${added} new ${added === 1 ? 'visitor' : 'visitors'} entered BowlersX.`;
           setVisitorNotice(message);
           if (notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification('New BowlersX visitor', { body: message, icon: '/snapshots/logo/logo.jpeg' });
+            new Notification('New BowlersX visitor', { body: message, icon: '/snapshots/logo/bowlersx-new-logo.png' });
           }
           visitorBaseline.current = visits;
         }

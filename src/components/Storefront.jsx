@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ShoppingCart, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Star, Truck, ShieldCheck, Phone, Mail, MapPin } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, ChevronRight, ChevronLeft, Star, Truck, ShieldCheck, Phone, Mail, MapPin } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
 import ReviewsSection from './ReviewsSection.jsx';
 import '../contact.css';
@@ -21,9 +21,8 @@ export function productWeightOptions(product) {
 function Header({ cart, onSearch, search, categories }) {
   const [open, setOpen] = useState(false);
   const topCategories = categories.filter((category) => !category.parent);
-  function navigateToCategory(category, subcategory) {
-    const path = [category.name, subcategory?.name].filter(Boolean).map(encodeURIComponent).join('/');
-    location.hash = `#category/${path}`;
+  function navigateToCategory(category) {
+    location.hash = `#category/${encodeURIComponent(category.name)}`;
     setOpen(false);
   }
 
@@ -35,18 +34,7 @@ function Header({ cart, onSearch, search, categories }) {
       <div className="actions"><button className="icon cart" aria-label="Cart" onClick={() => { location.hash = '#checkout'; }}><ShoppingCart/><b>{cart}</b></button></div>
     </header>
     <nav className={open ? 'open bowling-nav-menu' : 'bowling-nav-menu'} aria-label="Shop categories">
-      {topCategories.map((category) => {
-        const subcategories = categories.filter((item) => String(item.parent?._id || item.parent) === String(category._id));
-        return <div className="nav-category-group" key={category._id}>
-          <button type="button" onClick={() => navigateToCategory(category)} aria-haspopup={subcategories.length ? 'true' : undefined}>
-            {category.name}{subcategories.length > 0 && <ChevronDown aria-hidden="true" />}
-          </button>
-          {subcategories.length > 0 && <div className="nav-subcategory-list">
-            {subcategories.map((subcategory) => <button type="button" key={subcategory._id} onClick={() => navigateToCategory(category, subcategory)}>{subcategory.name}</button>)}
-          </div>}
-        </div>;
-      })}
-      <button type="button" onClick={() => { location.hash = '#new-arrivals'; setOpen(false); }}>New Arrivals</button>
+      {topCategories.map((category) => <button type="button" key={category._id} onClick={() => navigateToCategory(category)}>{category.name}</button>)}
     </nav>
   </div>;
 }
@@ -235,7 +223,7 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
 
 function Footer({ settings }) {
   return <footer>
-    <div className="footer-brand"><SiteLogo className="footer-logo" src="/snapshots/logo/logo-footer-dark.png" /><h3>FOR THE LOVE OF BOWLING</h3><p>100% Factory First Quality Products. No Seconds or Blems.</p></div>
+    <div className="footer-brand"><SiteLogo className="footer-logo" /><h3>FOR THE LOVE OF BOWLING</h3><p>100% Factory First Quality Products. No Seconds or Blems.</p></div>
     <div>
       <h4>SHOP</h4>
       <p>Bowling Balls</p>
