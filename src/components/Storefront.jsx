@@ -196,6 +196,12 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
   }, [search]);
 
   const homeSection = (key) => data.homepage.find((section) => section.key === key);
+  const promotionSection = homeSection('promotions');
+  const promotionUrl = String(promotionSection?.buttonUrl || '').trim();
+  const externalPromotionUrl = /^https?:\/\//i.test(promotionUrl);
+  const promotionHref = promotionUrl
+    ? (externalPromotionUrl || promotionUrl.startsWith('#') ? promotionUrl : `#${promotionUrl}`)
+    : '';
   const slides = [
     homeSection('hero') || { title: 'EVERYTHING BOWLERS NEED.', subtitle: 'Shop the latest bowling balls, shoes and bags.', buttonText: 'SHOP NOW', imageUrl: '' },
     { title: 'DOMINATE THE LANES.', subtitle: 'Premium performance gear for every style.', buttonText: 'SHOP BALLS', imageUrl: '' },
@@ -212,7 +218,16 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
     {homeSection('featured')?.enabled !== false && <CatalogSection title={homeSection('featured')?.title || 'FEATURED BOWLING BALLS'} eyebrow="PRO SHOP PICKS" products={data.featured.length ? data.featured : data.balls} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('brands')?.enabled !== false && data.brands.length > 0 && <section className="catalog brand-section"><div className="section-title"><div><span>TOP MANUFACTURERS</span><h2>{homeSection('brands')?.title || 'SHOP BY BRAND'}</h2></div></div><div className="brand-grid">{data.brands.map((brand) => <button key={brand._id} onClick={() => { location.hash = `#brand/${encodeURIComponent(brand.name)}`; }}><span className="taxonomy-mark">{brand.logoUrl ? <img src={brand.logoUrl} alt=""/> : <span>{brand.name.slice(0,1)}</span>}</span><strong>{brand.name}</strong></button>)}</div></section>}
     {homeSection('accessories')?.enabled !== false && <CatalogSection title={homeSection('accessories')?.title || 'BOWLING ACCESSORIES'} eyebrow="COMPLETE YOUR GAME" products={data.accessories} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
-    {homeSection('promotions')?.enabled !== false && <section className="promo"><div><span>{homeSection('promotions')?.subtitle || 'MEMBER EXCLUSIVE'}</span><h2>{homeSection('promotions')?.title || <>ENJOY ADDED SAVINGS<br/>AND FREE SHIPPING</>}</h2><button onClick={() => { if (homeSection('promotions')?.buttonUrl) location.hash = homeSection('promotions').buttonUrl; }}>{homeSection('promotions')?.buttonText || 'EXPLORE MEMBERSHIP'}</button></div>{homeSection('promotions')?.imageUrl ? <img className="promo-image" src={homeSection('promotions').imageUrl} alt={homeSection('promotions')?.title || 'Promotion'} /> : <div className="lane-art">🎳</div>}</section>}
+    {promotionSection?.enabled !== false && <section className="promo">
+      <div className="promo-content">
+        <span>{promotionSection?.subtitle || 'MEMBER EXCLUSIVE'}</span>
+        <h2>{promotionSection?.title || <>ENJOY ADDED SAVINGS<br />AND FREE SHIPPING</>}</h2>
+        {promotionHref && <a className="promo-button" href={promotionHref} target={externalPromotionUrl ? '_blank' : undefined} rel={externalPromotionUrl ? 'noopener noreferrer' : undefined}>{promotionSection?.buttonText || 'EXPLORE MEMBERSHIP'}</a>}
+      </div>
+      {promotionSection?.imageUrl
+        ? <img className="promo-image promo-art" src={promotionSection.imageUrl} alt={promotionSection.title || 'Promotion'} />
+        : <div className="lane-art promo-art" aria-hidden="true">🎳</div>}
+    </section>}
     {homeSection('bestSellers')?.enabled !== false && <CatalogSection title={homeSection('bestSellers')?.title || 'BEST SELLERS'} eyebrow="MOST POPULAR" products={data.bestSellers} setCart={setCart} sale quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('bowlingShoes')?.enabled !== false && <CatalogSection title={homeSection('bowlingShoes')?.title || 'BOWLING SHOES'} eyebrow={homeSection('bowlingShoes')?.subtitle || 'FOOTWEAR'} products={data.shoes} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('bowlingBags')?.enabled !== false && <CatalogSection title={homeSection('bowlingBags')?.title || 'BOWLING BAGS'} eyebrow={homeSection('bowlingBags')?.subtitle || 'GEAR STORAGE'} products={data.bags} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Boxes, CircleDot, Package, Tag, Layers, ShoppingBag, Users, Warehouse, House, Settings, Search, Plus, Edit3, Trash2, LogOut, X, Upload, Star } from 'lucide-react';
+import { LayoutDashboard, Boxes, CircleDot, Package, Tag, Layers, ShoppingBag, Users, Warehouse, House, Settings, Search, Plus, Edit3, Trash2, LogOut, X, Upload, Star, Eye, Mail, MessageCircle } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
 import ReviewManager from './ReviewManager.jsx';
 import { apiUrl } from '../api.js';
@@ -183,6 +183,7 @@ export default function Admin() {
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
   const [ordersError, setOrdersError] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -272,6 +273,35 @@ export default function Admin() {
     await api(`/api/admin/products/${product._id}`, { method: 'DELETE' }, token); await load();
   }
 
+  async function deleteOrder(order) {
+    const orderCode = String(order._id).slice(-8).toUpperCase();
+    if (!window.confirm(`Delete order #${orderCode} for ${order.customer}? This also deletes its order chat and messages.`)) return;
+    setOrdersError('');
+    try {
+      await api(`/api/admin/orders/${order._id}`, { method: 'DELETE' }, token);
+      setOrders((current) => current.filter((item) => item._id !== order._id));
+      setStats((current) => ({ ...current, orderCount: Math.max(0, Number(current.orderCount || 0) - 1) }));
+      setSelectedOrder(null);
+    } catch (error) {
+      setOrdersError(error.message);
+    }
+  }
+
+  async function updateOrderStatus(order, status) {
+    setOrdersError('');
+    try {
+      const updated = await api(`/api/admin/orders/${order._id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }, token);
+      setOrders((current) => current.map((item) => item._id === updated._id ? { ...item, ...updated } : item));
+      setSelectedOrder((current) => current?._id === updated._id ? { ...current, ...updated } : current);
+    } catch (error) {
+      setOrdersError(error.message);
+    }
+  }
+
   async function toggleStatus(product, key) {
     await api(`/api/admin/products/${product._id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: !product[key] }) }, token); await load();
   }
@@ -302,15 +332,64 @@ export default function Admin() {
 
   {active === 'Brands' && <ManagementList title="Brands" items={brands} token={token} type="brands" onRefresh={load} />}
   {active === 'Categories' && <ManagementList title="Categories" items={categories} token={token} type="categories" onRefresh={load} />}
-  {active === 'Orders' && <>{ordersError && <p className="order-chat-error" role="alert">Could not refresh orders: {ordersError}</p>}<div className="admin-table"><table><thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td><td><strong>{order.customer}</strong><small>{order.email}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td><td>${Number(order.total).toFixed(2)}<small>Contact customer to arrange payment</small></td><td><select value={order.status} onChange={async (e) => { await api(`/api/admin/orders/${order._id}/status`, { method: 'PATCH', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ status:e.target.value }) }, token); await load(); }}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td><td>{new Date(order.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div></>}
+  {active === 'Orders' && <>{ordersError && <p className="order-chat-error" role="alert">Could not update orders: {ordersError}</p>}<div className="admin-table"><table><thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td><td><strong>{order.customer}</strong><small>{order.email}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td><td>${Number(order.total).toFixed(2)}<small>{order.paymentMethod || 'Payment method not set'}</small></td><td><select value={order.status} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td><div className="row-actions"><button type="button" title="Open order details" aria-label={`Open order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => setSelectedOrder(order)}><Eye /></button><button type="button" title="Delete order" aria-label={`Delete order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => deleteOrder(order)}><Trash2 /></button></div></td></tr>)}</tbody></table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div></>}
   {active === 'Customers' && <div className="admin-table"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer._id}><td>{customer.name}</td><td>{customer.email}</td><td>{customer.phone || '—'}</td><td>{customer.active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table>{customers.length === 0 && <div className="empty-state">No customer records yet</div>}</div>}
   {active === 'Reviews' && <ReviewManager token={token} />}
   {active === 'Homepage Management' && <HomepageManager active={active} token={token} />}
   {active === 'Website Settings' && <WebsiteSettings token={token} />}
       </section>
       {formOpen && <ProductForm product={editing} brands={brands} categories={categories} token={token} onClose={() => setFormOpen(false)} onSaved={async () => { setFormOpen(false); await load(); }} />}
+      {selectedOrder && <OrderDetails order={selectedOrder} onClose={() => setSelectedOrder(null)} onDelete={deleteOrder} />}
     </div>
   );
+}
+
+function OrderDetails({ order, onClose, onDelete }) {
+  const orderCode = String(order._id).slice(-8).toUpperCase();
+  const customerName = order.customer || 'Customer';
+  const phone = String(order.phone || '').replace(/\D/g, '');
+  const message = `Hi ${customerName}, I'm contacting you from BowlersX regarding order #${orderCode}.`;
+  const whatsappUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : '';
+  const emailUrl = order.email
+    ? `mailto:${encodeURIComponent(order.email)}?subject=${encodeURIComponent(`BowlersX order #${orderCode}`)}&body=${encodeURIComponent(message)}`
+    : '';
+  const address = order.shippingAddress || {};
+  const addressLines = [
+    [address.firstName, address.lastName].filter(Boolean).join(' '),
+    address.company,
+    [address.address, address.apartment].filter(Boolean).join(', '),
+    [address.city, address.state, address.zip].filter(Boolean).join(', '),
+    address.country,
+  ].filter(Boolean);
+
+  return <div className="modal-backdrop order-detail-backdrop">
+    <section className="simple-modal order-detail-modal" role="dialog" aria-modal="true" aria-labelledby="order-detail-heading">
+      <header className="order-detail-header">
+        <div><span>ORDER DETAILS</span><h2 id="order-detail-heading">#{orderCode}</h2></div>
+        <button type="button" aria-label="Close order details" onClick={onClose}><X /></button>
+      </header>
+      <div className="order-detail-body">
+        <div className="order-detail-grid">
+          <section><h3>Customer</h3><strong>{customerName}</strong><span>{order.email || 'No email provided'}</span><span>{order.phone || 'No phone provided'}</span></section>
+          <section><h3>Shipping address</h3>{addressLines.length ? addressLines.map((line, index) => <span key={index}>{line}</span>) : <span>No shipping address provided</span>}</section>
+          <section><h3>Order information</h3><span>Status: <strong>{order.status || 'Processing'}</strong></span><span>Payment: {order.paymentMethod || 'Not specified'}</span><span>Placed: {order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</span></section>
+        </div>
+        <section className="order-detail-items">
+          <h3>Items</h3>
+          {(order.items || []).map((item, index) => <div className="order-detail-item" key={`${item.product || item.name}-${index}`}>
+            <div><strong>{item.name || 'Product'}</strong>{item.weight && <span>{item.weight}</span>}<span>Qty {item.quantity || 1}</span></div>
+            <strong>${(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}</strong>
+          </div>)}
+          <div className="order-detail-total"><span>Order total</span><strong>${Number(order.total || 0).toFixed(2)}</strong></div>
+        </section>
+      </div>
+      <footer className="order-detail-actions">
+        {emailUrl ? <a href={emailUrl}><Mail /> EMAIL CUSTOMER</a> : <span className="order-contact-unavailable">No customer email</span>}
+        {whatsappUrl ? <a className="whatsapp-action" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle /> WHATSAPP CUSTOMER</a> : <span className="order-contact-unavailable">No customer phone</span>}
+        <button type="button" className="order-delete-button" onClick={() => onDelete(order)}><Trash2 /> DELETE ORDER</button>
+      </footer>
+    </section>
+  </div>;
 }
 
 function DollarIcon(){ return <span>$</span>; }
@@ -410,6 +489,15 @@ function HomepageManager({ token }) {
     if (file) setFiles((current) => ({ ...current, [key]: file }));
   }
 
+  function removeImage(key) {
+    setFiles((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setSections((current) => current.map((item) => item.key === key ? { ...item, imageUrl: '', imageKey: '' } : item));
+  }
+
   async function save() {
     setSaving(true);
     setSaved(false);
@@ -444,7 +532,10 @@ function HomepageManager({ token }) {
             <div className="homepage-image-preview">
               {section.imageUrl ? <img src={section.imageUrl} alt={`${section.key} image preview`} /> : <span>Default artwork is shown</span>}
             </div>
-            <label className="homepage-upload"><Upload /><span>{files[section.key] ? `${files[section.key].name} selected` : `Replace ${section.key === 'hero' ? 'banner' : 'promotion'} image`}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => selectImage(section.key, event)} /></span></label>
+            <div className="homepage-image-actions">
+              <label className="homepage-upload"><Upload /><span>{files[section.key] ? `${files[section.key].name} selected` : `Replace ${section.key === 'hero' ? 'banner' : 'promotion'} image`}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => selectImage(section.key, event)} /></span></label>
+              {section.key === 'hero' && (section.imageUrl || files[section.key]) && <button type="button" className="homepage-remove-image" onClick={() => removeImage(section.key)}><Trash2 /> REMOVE IMAGE</button>}
+            </div>
           </div>}
         </div>
         <label className="switch"><input type="checkbox" checked={section.enabled} onChange={(event) => update(section.key, 'enabled', event.target.checked)} /><span /></label>

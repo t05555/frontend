@@ -330,6 +330,18 @@ footer { grid-template-columns: 2fr 1fr 1fr 1.5fr; }
 }
 .promo h2 { white-space: pre-line; }
 .promo-image { position: relative; z-index: 1; width: min(38%, 320px); height: 240px; object-fit: contain; filter: drop-shadow(12px 16px 18px rgba(0, 0, 0, .28)); }
+.promo { animation: promo-section-enter 700ms ease-out both; }
+.promo-content { animation: promo-content-enter 850ms cubic-bezier(.2,.75,.25,1) both; }
+.promo-art { animation: promo-art-float 5s ease-in-out 850ms infinite; }
+.promo-button { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; margin-top: 20px; padding: 0 24px; background: #fff; color: #111; font-size: 12px; font-weight: 800; text-decoration: none; transition: background-color 180ms ease, color 180ms ease, transform 180ms ease; }
+.promo-button:hover { transform: translateY(-2px); background: #e0b449; color: #101820; }
+@keyframes promo-section-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes promo-content-enter { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes promo-art-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .promo, .promo-content, .promo-art { animation: none; }
+  .promo-button { transition: none; }
+}
 @media (max-width: 600px) {
   .promo-image { width: 40%; height: 150px; }
 }

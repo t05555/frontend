@@ -2,3 +2,35 @@
 
 .admin-price-cell { display: flex; flex-direction: column; gap: 2px; }
 .admin-price-cell del { color: #d92d20; text-decoration: line-through; text-decoration-color: #fff; font-weight: 600; }
+.order-detail-backdrop { z-index: 220; }
+.order-detail-modal { width: min(760px, 100%); max-height: 92vh; overflow-y: auto; padding: 0; }
+.order-detail-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid #e3e7ec; background: #f8fafc; }
+.order-detail-header span { color: #667085; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.order-detail-header h2 { margin: 4px 0 0; font: 800 24px 'Barlow Condensed'; }
+.order-detail-header button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; }
+.order-detail-body { padding: 20px 22px; }
+.order-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.order-detail-grid section,.order-detail-items { padding: 14px; border: 1px solid #e3e7ec; border-radius: 8px; background: #fff; }
+.order-detail-grid h3,.order-detail-items h3 { margin: 0 0 10px; color: #172033; font-size: 13px; }
+.order-detail-grid section { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.order-detail-grid section span { color: #475467; font-size: 12px; overflow-wrap: anywhere; }
+.order-detail-items { margin-top: 14px; }
+.order-detail-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid #eaecf0; font-size: 12px; }
+.order-detail-item>div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.order-detail-item span { color: #667085; font-size: 11px; }
+.order-detail-total { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #d0d5dd; color: #172033; font-size: 14px; }
+.order-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 22px; border-top: 1px solid #e3e7ec; }
+.order-detail-actions a,.order-detail-actions button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; color: #344054; font-size: 10px; font-weight: 800; text-decoration: none; cursor: pointer; }
+.order-detail-actions a:hover { background: #f8fafc; }
+.order-detail-actions a svg,.order-detail-actions button svg { width: 15px; height: 15px; }
+.order-detail-actions .whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.order-detail-actions .order-delete-button { margin-left: auto; border-color: #fecdca; background: #fef3f2; color: #b42318; }
+.order-contact-unavailable { color: #98a2b3; font-size: 11px; }
+@media(max-width:600px) {
+  .order-detail-backdrop { padding: 10px; }
+  .order-detail-body { padding: 14px; }
+  .order-detail-grid { grid-template-columns: 1fr; }
+  .order-detail-actions { padding: 12px 14px; }
+  .order-detail-actions a,.order-detail-actions button { flex: 1 1 100%; }
+  .order-detail-actions .order-delete-button { margin-left: 0; }
+}
