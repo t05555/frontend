@@ -15,10 +15,11 @@ const navigationGroups = [
   { title: 'CATALOG', sections: sections.slice(7, 9) },
   { title: 'STORE', sections: sections.slice(9) },
 ];
+const maxProductImageBytes = 5 * 1024 * 1024;
 
 async function api(path, options = {}, token) {
   const response = await fetch(apiUrl(path), { ...options, headers: { ...(options.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Request failed');
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Request failed (${response.status})`);
   return response.status === 204 ? null : response.json();
 }
 
@@ -85,7 +86,20 @@ function ProductForm({ product, brands, categories, token, onSaved, onClose }) {
   const set = (key,value) => setData((current)=>({...current,[key]:value}));
 
   function chooseFiles(event) {
-    setNewFiles([...event.target.files].slice(0, Math.max(0,12-existingImages.length)));
+    const selectedFiles = [...event.target.files];
+    event.target.value = '';
+    const oversizedFile = selectedFiles.find((file) => file.size > maxProductImageBytes);
+    if (oversizedFile) {
+      setError(`${oversizedFile.name} is larger than the 5 MB per-image limit.`);
+      return;
+    }
+    const availableSlots = Math.max(0, 12 - existingImages.length);
+    if (selectedFiles.length > availableSlots) {
+      setError(`You can upload up to ${availableSlots} more image${availableSlots === 1 ? '' : 's'} (12 per product maximum).`);
+      return;
+    }
+    setError('');
+    setNewFiles(selectedFiles);
   }
   function moveImage(index,direction) {
     setExistingImages((current)=>{
@@ -146,7 +160,7 @@ function ProductForm({ product, brands, categories, token, onSaved, onClose }) {
               <label><input type="checkbox" checked={!!data.bestSeller} onChange={(event) => set('bestSeller', event.target.checked)} /> Best seller</label>
               <label><input type="checkbox" checked={!!data.sale} onChange={(event) => set('sale', event.target.checked)} /> Promo active (show struck-through main price)</label>
             </div>
-            <label className="upload-box"><Upload /><span>Upload multiple product images</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={chooseFiles} /></label>
+            <label className="upload-box"><Upload /><span>Upload multiple product images (5 MB max each, 12 per product)</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={chooseFiles} /></label>
             <div className="image-previews">
               {existingImages.map((image, index) => <div key={image.key || image.url}><img src={image.url} alt="Product preview" /><button type="button" onClick={() => setExistingImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button><button type="button" className="move-left" onClick={() => moveImage(index, -1)}>‹</button><button type="button" className="move-right" onClick={() => moveImage(index, 1)}>›</button>{index === 0 && <span>COVER</span>}</div>)}
               {newFiles.map((file, index) => <div key={`${file.name}-${index}`}><img src={URL.createObjectURL(file)} alt="New product preview" /><button type="button" onClick={() => setNewFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button>{existingImages.length === 0 && index === 0 && <span>COVER</span>}</div>)}
