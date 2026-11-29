@@ -202,8 +202,8 @@
 
 .price-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .current-price { font-size: 13px; }
-.original-price { font-size: 12px; color: #d92d20; text-decoration: line-through; text-decoration-color: #000; text-decoration-thickness: 2px; font-weight: 700; }
-.product-info del.original-price { color: #d92d20; text-decoration-color: #000; }
+.original-price { font-size: 12px; color: #d92d20; text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .45); text-decoration-thickness: 1px; text-decoration-skip-ink: auto; font-weight: 700; }
+.product-info del.original-price { color: #d92d20; text-decoration-color: rgba(0, 0, 0, .45); }
 .detail-price-row .current-price { font-size: 28px; line-height: 1; }
 .detail-price-row .original-price { font-size: 20px; }
 .promo-note { margin: 0 0 10px; color: #b42318; font-weight: 600; }
@@ -233,7 +233,7 @@
 .product-info-modal-body h2{font:800 34px/1 'Barlow Condensed',sans-serif;margin:0 0 10px;color:#111827}
 .product-info-pricing{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .product-info-price{font-size:28px;color:#111827}
-.product-info-compare{font-size:18px;color:#dc2626;text-decoration:line-through;text-decoration-color:#000}
+.product-info-compare{font-size:18px;color:#dc2626;text-decoration:line-through;text-decoration-color:rgba(0,0,0,.45);text-decoration-thickness:1px;text-decoration-skip-ink:auto}
 .product-info-description{margin:0 0 14px;color:#374151;line-height:1.55;font-size:14px;white-space:pre-wrap}
 .product-info-description.muted{color:#6b7280}
 .product-info-details{display:grid;grid-template-columns:minmax(120px,180px) 1fr;gap:8px 12px;margin:0 0 16px}
