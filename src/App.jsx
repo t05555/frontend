@@ -113,6 +113,27 @@ export default function App() {
     };
   }, []);
   useEffect(() => {
+    const isAdmin = hash === '#admin';
+    document.body.classList.toggle('admin-dashboard', isAdmin);
+    if (!isAdmin && !document.getElementById('smartsupp-loader')) {
+      window._smartsupp = window._smartsupp || {};
+      window._smartsupp.key = '37f40a0ed755a07705bc667d8214e78a6763a5eb';
+      if (!window.smartsupp) {
+        const smartsupp = function (...args) { smartsupp._.push(args); };
+        smartsupp._ = [];
+        window.smartsupp = smartsupp;
+        const script = document.createElement('script');
+        script.id = 'smartsupp-loader';
+        script.type = 'text/javascript';
+        script.charset = 'utf-8';
+        script.async = true;
+        script.src = 'https://www.smartsuppchat.com/loader.js?';
+        document.head.appendChild(script);
+      }
+    }
+    return () => document.body.classList.remove('admin-dashboard');
+  }, [hash]);
+  useEffect(() => {
     let sessionId = sessionStorage.getItem('bowlerx-visitor-session');
     if (!sessionId) {
       sessionId = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
