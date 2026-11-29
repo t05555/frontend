@@ -2,7 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { Check, Edit3, Star, Trash2, X } from 'lucide-react';
 import { apiUrl } from '../api.js';
 
-const emptyReview = { name: '', rating: '5', avatar: 'neutral', text: '', status: 'approved' };
+const emptyReview = { name: '', rating: '5', avatar: 'neutral', text: '', source: 'customer', status: 'approved', customerId: '' };
+
+function getCustomerOptions(customers, orders) {
+  const options = new Map();
+  [...customers, ...orders].forEach((record, index) => {
+    const name = String(record.name || record.customer || record.customerName || '').trim();
+    const email = String(record.email || record.customerEmail || '').trim();
+    if (!name && !email) return;
+    const key = email.toLowerCase() || `${name.toLowerCase()}-${record._id || index}`;
+    const existing = options.get(key);
+    options.set(key, {
+      id: key,
+      name: name || existing?.name || email,
+      email: email || existing?.email || '',
+    });
+  });
+  return [...options.values()].sort((first, second) => first.name.localeCompare(second.name));
+}
 
 async function request(path, options, token) {
   const response = await fetch(apiUrl(path), {
@@ -13,7 +30,7 @@ async function request(path, options, token) {
   return response.status === 204 ? null : response.json();
 }
 
-export default function ReviewManager({ token }) {
+export default function ReviewManager({ token, customers = [], orders = [] }) {
   const [reviews, setReviews] = useState([]);
   const [form, setForm] = useState(emptyReview);
   const [editingId, setEditingId] = useState('');
@@ -21,6 +38,7 @@ export default function ReviewManager({ token }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const customerOptions = getCustomerOptions(customers, orders);
 
   async function loadReviews() {
     setLoading(true);
@@ -50,7 +68,9 @@ export default function ReviewManager({ token }) {
       rating: String(review.rating),
       avatar: review.avatar || 'neutral',
       text: review.text,
+      source: review.source || 'customer',
       status: review.status,
+      customerId: '',
     });
     setNotice('');
   }
@@ -68,6 +88,7 @@ export default function ReviewManager({ token }) {
     setNotice('');
     try {
       const payload = { ...form, rating: Number(form.rating) };
+      delete payload.customerId;
       await request(editingId ? `/api/admin/reviews/${editingId}` : '/api/admin/reviews', {
         method: editingId ? 'PATCH' : 'POST',
         body: JSON.stringify(payload),
@@ -116,13 +137,19 @@ export default function ReviewManager({ token }) {
   }
 
   return <div className="review-admin-page">
-    <p className="review-admin-intro">Customer submissions stay hidden from the storefront until approved. Reviews created by an admin are approved by default.</p>
+    <p className="review-admin-intro">Create a review on behalf of a customer by selecting them below. Approved reviews appear on the storefront immediately.</p>
     <form className="review-admin-form" onSubmit={saveReview}>
       <h2>{editingId ? 'Edit review' : 'Write a review'}</h2>
       <div className="review-admin-fields">
+        <label>Customer<select value={form.customerId} onChange={(event) => {
+          const customer = customerOptions.find((option) => option.id === event.target.value);
+          setForm((current) => ({ ...current, customerId: event.target.value, name: customer?.name || current.name }));
+          setNotice('');
+        }}><option value="">Select a customer (optional)</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.email ? ` · ${customer.email}` : ''}</option>)}</select></label>
         <label>Display name<input required maxLength={80} value={form.name} onChange={(event) => update('name', event.target.value)} /></label>
         <label>Rating<select required value={form.rating} onChange={(event) => update('rating', event.target.value)}>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} {rating === 1 ? 'star' : 'stars'}</option>)}</select></label>
         <label>Profile avatar<select value={form.avatar} onChange={(event) => update('avatar', event.target.value)}><option value="neutral">Neutral</option><option value="female">Female</option><option value="male">Male</option></select></label>
+        <label>Review attribution<select value={form.source} onChange={(event) => update('source', event.target.value)}><option value="customer">Customer review</option><option value="admin">Admin review</option></select></label>
         <label>Publish status<select value={form.status} onChange={(event) => update('status', event.target.value)}><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option></select></label>
       </div>
       <label>Review text<textarea required minLength={3} maxLength={1000} rows={4} value={form.text} onChange={(event) => update('text', event.target.value)} /></label>

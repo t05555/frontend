@@ -332,9 +332,27 @@ export default function Admin() {
 
   {active === 'Brands' && <ManagementList title="Brands" items={brands} token={token} type="brands" onRefresh={load} />}
   {active === 'Categories' && <ManagementList title="Categories" items={categories} token={token} type="categories" onRefresh={load} />}
-  {active === 'Orders' && <>{ordersError && <p className="order-chat-error" role="alert">Could not update orders: {ordersError}</p>}<div className="admin-table"><table><thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td><td><strong>{order.customer}</strong><small>{order.email}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td><td>${Number(order.total).toFixed(2)}<small>{order.paymentMethod || 'Payment method not set'}</small></td><td><select value={order.status} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td><div className="row-actions"><button type="button" title="Open order details" aria-label={`Open order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => setSelectedOrder(order)}><Eye /></button><button type="button" title="Delete order" aria-label={`Delete order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => deleteOrder(order)}><Trash2 /></button></div></td></tr>)}</tbody></table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div></>}
+  {active === 'Orders' && <>
+    {ordersError && <p className="order-chat-error" role="alert">Could not update orders: {ordersError}</p>}
+    <div className="admin-table"><table>
+      <thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+      <tbody>{orders.map((order) => <tr key={order._id}>
+        <td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td>
+        <td><strong>{order.customer || 'Customer'}</strong><small>{order.email || 'No email'}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td>
+        <td>${Number(order.total || 0).toFixed(2)}<small>{order.paymentMethod || 'Payment method not set'}</small></td>
+        <td><select value={order.status || 'Processing'} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td>
+        <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td>
+        <td><div className="row-actions">
+          {getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)} title="Email customer" aria-label={`Email customer for order ${String(order._id).slice(-8).toUpperCase()}`}><Mail /></a>}
+          {getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer" title="WhatsApp customer" aria-label={`WhatsApp customer for order ${String(order._id).slice(-8).toUpperCase()}`}><MessageCircle /></a>}
+          <button type="button" title="Open order details" aria-label={`Open order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => setSelectedOrder(order)}><Eye /></button>
+          <button type="button" title="Delete order" aria-label={`Delete order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => deleteOrder(order)}><Trash2 /></button>
+        </div></td>
+      </tr>)}</tbody>
+    </table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div>
+  </>}
   {active === 'Customers' && <div className="admin-table"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer._id}><td>{customer.name}</td><td>{customer.email}</td><td>{customer.phone || '—'}</td><td>{customer.active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table>{customers.length === 0 && <div className="empty-state">No customer records yet</div>}</div>}
-  {active === 'Reviews' && <ReviewManager token={token} />}
+  {active === 'Reviews' && <ReviewManager token={token} customers={customers} orders={orders} />}
   {active === 'Homepage Management' && <HomepageManager active={active} token={token} />}
   {active === 'Website Settings' && <WebsiteSettings token={token} />}
       </section>
@@ -344,15 +362,43 @@ export default function Admin() {
   );
 }
 
-function OrderDetails({ order, onClose, onDelete }) {
-  const orderCode = String(order._id).slice(-8).toUpperCase();
-  const customerName = order.customer || 'Customer';
-  const phone = String(order.phone || '').replace(/\D/g, '');
-  const message = `Hi ${customerName}, I'm contacting you from BowlersX regarding order #${orderCode}.`;
-  const whatsappUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : '';
-  const emailUrl = order.email
-    ? `mailto:${encodeURIComponent(order.email)}?subject=${encodeURIComponent(`BowlersX order #${orderCode}`)}&body=${encodeURIComponent(message)}`
+function orderCode(order) {
+  return String(order._id).slice(-8).toUpperCase();
+}
+
+function getOrderEmail(order) {
+  return String(order.email || order.customerEmail || order.shippingAddress?.email || '').trim();
+}
+
+function getOrderPhone(order) {
+  return String(order.phone || order.customerPhone || order.shippingAddress?.phone || '').trim();
+}
+
+function getOrderMessage(order) {
+  return `Hi ${order.customer || order.customerName || 'Customer'}, I'm contacting you from BowlersX regarding order #${orderCode(order)}.`;
+}
+
+function getOrderEmailUrl(order) {
+  const email = getOrderEmail(order);
+  return email
+    ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`BowlersX order #${orderCode(order)}`)}&body=${encodeURIComponent(getOrderMessage(order))}`
     : '';
+}
+
+function getOrderWhatsAppUrl(order) {
+  const phone = getOrderPhone(order).replace(/\D/g, '');
+  return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(getOrderMessage(order))}` : '';
+}
+
+function OrderDetails({ order, onClose, onDelete }) {
+  const code = orderCode(order);
+  const customerName = order.customer || order.customerName || 'Customer';
+  const items = Array.isArray(order.items) ? order.items : [];
+  const orderDate = order.createdAt || order.orderDate || order.date;
+  const whatsappUrl = getOrderWhatsAppUrl(order);
+  const emailUrl = getOrderEmailUrl(order);
+  const email = getOrderEmail(order);
+  const phone = getOrderPhone(order);
   const address = order.shippingAddress || {};
   const addressLines = [
     [address.firstName, address.lastName].filter(Boolean).join(' '),
@@ -365,22 +411,25 @@ function OrderDetails({ order, onClose, onDelete }) {
   return <div className="modal-backdrop order-detail-backdrop">
     <section className="simple-modal order-detail-modal" role="dialog" aria-modal="true" aria-labelledby="order-detail-heading">
       <header className="order-detail-header">
-        <div><span>ORDER DETAILS</span><h2 id="order-detail-heading">#{orderCode}</h2></div>
+        <div><span>ORDER DETAILS</span><h2 id="order-detail-heading">#{code}</h2></div>
         <button type="button" aria-label="Close order details" onClick={onClose}><X /></button>
       </header>
       <div className="order-detail-body">
         <div className="order-detail-grid">
-          <section><h3>Customer</h3><strong>{customerName}</strong><span>{order.email || 'No email provided'}</span><span>{order.phone || 'No phone provided'}</span></section>
+          <section><h3>Customer</h3><strong>{customerName}</strong><span>{email || 'No email provided'}</span><span>{phone || 'No phone provided'}</span></section>
           <section><h3>Shipping address</h3>{addressLines.length ? addressLines.map((line, index) => <span key={index}>{line}</span>) : <span>No shipping address provided</span>}</section>
-          <section><h3>Order information</h3><span>Status: <strong>{order.status || 'Processing'}</strong></span><span>Payment: {order.paymentMethod || 'Not specified'}</span><span>Placed: {order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</span></section>
+          <section><h3>Order information</h3><span>Status: <strong>{order.status || order.orderStatus || 'Processing'}</strong></span><span>Payment: {order.paymentMethod || order.paymentType || 'Not specified'}</span><span>Placed: {orderDate ? new Date(orderDate).toLocaleString() : '—'}</span></section>
         </div>
         <section className="order-detail-items">
           <h3>Items</h3>
-          {(order.items || []).map((item, index) => <div className="order-detail-item" key={`${item.product || item.name}-${index}`}>
-            <div><strong>{item.name || 'Product'}</strong>{item.weight && <span>{item.weight}</span>}<span>Qty {item.quantity || 1}</span></div>
-            <strong>${(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}</strong>
-          </div>)}
-          <div className="order-detail-total"><span>Order total</span><strong>${Number(order.total || 0).toFixed(2)}</strong></div>
+          {items.map((item, index) => {
+            const quantity = Number(item.quantity || item.qty || 1);
+            return <div className="order-detail-item" key={`${item.product?._id || item.product || item._id || index}-${index}`}>
+              <div><strong>{item.name || item.productName || item.title || 'Product'}</strong>{item.weight && <span>{item.weight}</span>}<span>Qty {quantity}</span></div>
+              <strong>${(Number(item.price ?? item.unitPrice ?? 0) * quantity).toFixed(2)}</strong>
+            </div>;
+          })}
+          <div className="order-detail-total"><span>Order total</span><strong>${Number(order.total ?? order.orderTotal ?? order.amount ?? 0).toFixed(2)}</strong></div>
         </section>
       </div>
       <footer className="order-detail-actions">

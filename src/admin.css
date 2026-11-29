@@ -26,6 +26,9 @@
 .order-detail-actions .whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .order-detail-actions .order-delete-button { margin-left: auto; border-color: #fecdca; background: #fef3f2; color: #b42318; }
 .order-contact-unavailable { color: #98a2b3; font-size: 11px; }
+.row-actions .order-row-contact { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; text-decoration: none; }
+.row-actions .order-row-contact svg { width: 14px; height: 14px; }
+.row-actions .order-row-contact.whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 @media(max-width:600px) {
   .order-detail-backdrop { padding: 10px; }
   .order-detail-body { padding: 14px; }
