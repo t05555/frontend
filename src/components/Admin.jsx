@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Boxes, CircleDot, Package, Tag, Layers, ShoppingBag, Users, Warehouse, House, Settings, Search, Plus, Edit3, Trash2, LogOut, X, Upload } from 'lucide-react';
+import { LayoutDashboard, Boxes, CircleDot, Package, Tag, Layers, ShoppingBag, Users, Warehouse, House, Settings, Search, Plus, Edit3, Trash2, LogOut, X, Upload, Star } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
+import ReviewManager from './ReviewManager.jsx';
 import { apiUrl } from '../api.js';
 
 const sections = [
   ['Dashboard Overview', LayoutDashboard], ['All Products', Boxes], ['Bowling Balls', CircleDot],
   ['Bowling Shoes', ShoppingBag], ['Bowling Bags', Package], ['Accessories', ShoppingBag],
-  ['New Arrivals', Tag], ['Brands', Tag], ['Categories', Layers], ['Orders', Package], ['Customers', Users],
+  ['New Arrivals', Tag], ['Brands', Tag], ['Categories', Layers], ['Orders', Package], ['Reviews', Star], ['Customers', Users],
   ['Inventory', Warehouse], ['Homepage Management', House], ['Website Settings', Settings],
 ];
 const navigationGroups = [
@@ -289,6 +290,7 @@ export default function Admin() {
   {active === 'Categories' && <ManagementList title="Categories" items={categories} token={token} type="categories" onRefresh={load} />}
   {active === 'Orders' && <>{ordersError && <p className="order-chat-error" role="alert">Could not refresh orders: {ordersError}</p>}<div className="admin-table"><table><thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th></tr></thead><tbody>{orders.map((order) => <tr key={order._id}><td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td><td><strong>{order.customer}</strong><small>{order.email}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td><td>${Number(order.total).toFixed(2)}<small>Contact customer to arrange payment</small></td><td><select value={order.status} onChange={async (e) => { await api(`/api/admin/orders/${order._id}/status`, { method: 'PATCH', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ status:e.target.value }) }, token); await load(); }}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td><td>{new Date(order.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div></>}
   {active === 'Customers' && <div className="admin-table"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer._id}><td>{customer.name}</td><td>{customer.email}</td><td>{customer.phone || '—'}</td><td>{customer.active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table>{customers.length === 0 && <div className="empty-state">No customer records yet</div>}</div>}
+  {active === 'Reviews' && <ReviewManager token={token} />}
   {active === 'Homepage Management' && <HomepageManager active={active} token={token} />}
   {active === 'Website Settings' && <WebsiteSettings token={token} />}
       </section>
@@ -355,23 +357,97 @@ function LegacyHomepageManager({ active, token }) {
   return <><div className="homepage-manager"><div className="section-list">{sections.map((section,index)=><article key={section.key}><div className="drag-order">{index+1}</div><div className="homepage-fields"><strong>{section.key}</strong><input placeholder="Section title" value={section.title} onChange={(e)=>setSections((current)=>current.map((item)=>item.key===section.key?{...item,title:e.target.value}:item))}/><input placeholder="Button text" value={section.buttonText} onChange={(e)=>setSections((current)=>current.map((item)=>item.key===section.key?{...item,buttonText:e.target.value}:item))}/><input placeholder="Button URL" value={section.buttonUrl} onChange={(e)=>setSections((current)=>current.map((item)=>item.key===section.key?{...item,buttonUrl:e.target.value}:item))}/></div><label className="switch"><input type="checkbox" checked={section.enabled} onChange={(e)=>setSections((current)=>current.map((item)=>item.key===section.key?{...item,enabled:e.target.checked}:item))}/><span /></label></article>)}</div><button className="primary-button" onClick={save}>SAVE HOMEPAGE</button></div></>;
 }
 
-function HomepageManager({ active, token }) {
-  const defaults=['hero','categories','newArrivals','featured','bowlingShoes','bowlingBags','brands','accessories','bestSellers','promotions'].map((key,index)=>({key,title:'',subtitle:'',enabled:true,sortOrder:index,buttonText:'',buttonUrl:'',imageUrl:'',imageKey:''}));
-  const [sections,setSections]=useState(defaults); const [files,setFiles]=useState({}); const [saved,setSaved]=useState(false);
-  useEffect(()=>{fetch(apiUrl('/api/admin/homepage'),{headers:{Authorization:`Bearer ${token}`}}).then(r=>r.ok?r.json():null).then(data=>{if(data?.sections?.length)setSections(data.sections.sort((a,b)=>a.sortOrder-b.sortOrder));}).catch(()=>{});},[token]);
-  function update(key,field,value){setSections((current)=>current.map((item)=>item.key===key?{...item,[field]:value}:item));}
-  function move(index,direction){setSections((current)=>{const copy=[...current];const target=index+direction;if(target<0||target>=copy.length)return copy;[copy[index],copy[target]]=[copy[target],copy[index]];return copy.map((item,position)=>({...item,sortOrder:position}));});}
-  async function save(){const body=new FormData();body.append('sections',JSON.stringify(sections));Object.entries(files).forEach(([key,file])=>body.append(key,file));await api('/api/admin/homepage',{method:'PUT',body},token);setSaved(true);setTimeout(()=>setSaved(false),2000);}
-  return <div className="homepage-manager"><div className="section-list">{sections.map((section,index)=><article key={section.key}><div className="homepage-order"><button type="button" onClick={()=>move(index,-1)}>‹</button><strong>{index+1}</strong><button type="button" onClick={()=>move(index,1)}>›</button></div><div className="homepage-fields"><strong>{section.key}</strong><input placeholder="Section title" value={section.title||''} onChange={(e)=>update(section.key,'title',e.target.value)}/><input placeholder="Subtitle" value={section.subtitle||''} onChange={(e)=>update(section.key,'subtitle',e.target.value)}/><input placeholder="Button text" value={section.buttonText||''} onChange={(e)=>update(section.key,'buttonText',e.target.value)}/><input placeholder="Button URL or hash" value={section.buttonUrl||''} onChange={(e)=>update(section.key,'buttonUrl',e.target.value)}/>{section.key==='hero'&&<label className="homepage-upload">Banner image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e)=>setFiles((current)=>({...current,[section.key]:e.target.files[0]}))}/></label>}</div><label className="switch"><input type="checkbox" checked={section.enabled} onChange={(e)=>update(section.key,'enabled',e.target.checked)}/><span/></label></article>)}</div><button className="primary-button" onClick={save}>{saved?'SAVED':'SAVE HOMEPAGE'}</button></div>;
+function HomepageManager({ token }) {
+  const defaults = ['hero', 'categories', 'newArrivals', 'featured', 'bowlingShoes', 'bowlingBags', 'brands', 'accessories', 'bestSellers', 'promotions']
+    .map((key, index) => ({ key, title: '', subtitle: '', enabled: true, sortOrder: index, buttonText: '', buttonUrl: '', imageUrl: '', imageKey: '' }));
+  const [sections, setSections] = useState(defaults);
+  const [files, setFiles] = useState({});
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api('/api/admin/homepage', {}, token)
+      .then((data) => {
+        if (active && data?.sections?.length) setSections(data.sections.sort((a, b) => a.sortOrder - b.sortOrder));
+      })
+      .catch((requestError) => { if (active) setError(requestError.message); });
+    return () => { active = false; };
+  }, [token]);
+
+  function update(key, field, value) {
+    setSections((current) => current.map((item) => item.key === key ? { ...item, [field]: value } : item));
+  }
+
+  function move(index, direction) {
+    setSections((current) => {
+      const copy = [...current];
+      const target = index + direction;
+      if (target < 0 || target >= copy.length) return copy;
+      [copy[index], copy[target]] = [copy[target], copy[index]];
+      return copy.map((item, position) => ({ ...item, sortOrder: position }));
+    });
+  }
+
+  function selectImage(key, event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) setFiles((current) => ({ ...current, [key]: file }));
+  }
+
+  async function save() {
+    setSaving(true);
+    setSaved(false);
+    setError('');
+    try {
+      const body = new FormData();
+      body.append('sections', JSON.stringify(sections));
+      Object.entries(files).forEach(([key, file]) => body.append(key, file));
+      const response = await api('/api/admin/homepage', { method: 'PUT', body }, token);
+      if (response?.sections) setSections(response.sections.sort((a, b) => a.sortOrder - b.sortOrder));
+      setFiles({});
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <div className="homepage-manager">
+    <div className="section-list">
+      {sections.map((section, index) => <article key={section.key}>
+        <div className="homepage-order"><button type="button" onClick={() => move(index, -1)}>‹</button><strong>{index + 1}</strong><button type="button" onClick={() => move(index, 1)}>›</button></div>
+        <div className="homepage-fields">
+          <strong>{section.key}</strong>
+          <input placeholder="Section title" value={section.title || ''} onChange={(event) => update(section.key, 'title', event.target.value)} />
+          <input placeholder="Subtitle" value={section.subtitle || ''} onChange={(event) => update(section.key, 'subtitle', event.target.value)} />
+          <input placeholder="Button text" value={section.buttonText || ''} onChange={(event) => update(section.key, 'buttonText', event.target.value)} />
+          <input placeholder="Button URL or hash" value={section.buttonUrl || ''} onChange={(event) => update(section.key, 'buttonUrl', event.target.value)} />
+          {['hero', 'promotions'].includes(section.key) && <div className="homepage-image-control">
+            <div className="homepage-image-preview">
+              {section.imageUrl ? <img src={section.imageUrl} alt={`${section.key} image preview`} /> : <span>Default artwork is shown</span>}
+            </div>
+            <label className="homepage-upload"><Upload /><span>{files[section.key] ? `${files[section.key].name} selected` : `Replace ${section.key === 'hero' ? 'banner' : 'promotion'} image`}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => selectImage(section.key, event)} /></span></label>
+          </div>}
+        </div>
+        <label className="switch"><input type="checkbox" checked={section.enabled} onChange={(event) => update(section.key, 'enabled', event.target.checked)} /><span /></label>
+      </article>)}
+    </div>
+    {error && <p className="homepage-error" role="alert">{error}</p>}
+    <button type="button" className="primary-button" onClick={save} disabled={saving}>{saving ? 'SAVING...' : saved ? 'SAVED' : 'SAVE HOMEPAGE'}</button>
+  </div>;
 }
 
 function WebsiteSettings({ token }) {
-  const [form,setForm]=useState({storeName:'BOWLERX',phone:'',email:'',address:'',currency:'USD',announcement:'',footerText:'',facebookUrl:'',instagramUrl:'',youtubeUrl:''});
+  const [form,setForm]=useState({storeName:'BOWLERX',phone:'',email:'',address:'',aboutText:"BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.",currency:'USD',announcement:'',footerText:'',facebookUrl:'',instagramUrl:'',youtubeUrl:''});
   const [saved,setSaved]=useState(false);
   useEffect(()=>{fetch(apiUrl('/api/admin/settings'),{headers:{Authorization:`Bearer ${token}`}}).then(r=>r.ok?r.json():{}).then(data=>setForm((current)=>({...current,...data}))).catch(()=>{});},[token]);
   async function save(event){event.preventDefault();await api('/api/admin/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)},token);setSaved(true);setTimeout(()=>setSaved(false),2000);}
-  const fields=[['storeName','Store name'],['phone','Phone'],['email','Email'],['address','Contact address'],['currency','Currency'],['announcement','Announcement'],['footerText','Footer text'],['facebookUrl','Facebook URL'],['instagramUrl','Instagram URL'],['youtubeUrl','YouTube URL']];
-  return <form className="settings-panel" onSubmit={save}>{fields.map(([key,label])=><label key={key}>{label}{key==='announcement'||key==='footerText'||key==='address'?<textarea rows="3" value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>:<input type={key==='phone'?'tel':key==='email'?'email':'text'} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>}</label>)}<button className="primary-button" type="submit">{saved?'SAVED':'SAVE WEBSITE SETTINGS'}</button></form>;
+  const fields=[['storeName','Store name'],['phone','Phone'],['email','Email'],['address','Contact address'],['aboutText','About Us text'],['currency','Currency'],['announcement','Announcement'],['footerText','Footer text'],['facebookUrl','Facebook URL'],['instagramUrl','Instagram URL'],['youtubeUrl','YouTube URL']];
+  return <form className="settings-panel" onSubmit={save}>{fields.map(([key,label])=><label key={key}>{label}{key==='announcement'||key==='footerText'||key==='address'||key==='aboutText'?<textarea rows={key==='aboutText'?7:3} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>:<input type={key==='phone'?'tel':key==='email'?'email':'text'} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>}</label>)}<button className="primary-button" type="submit">{saved?'SAVED':'SAVE WEBSITE SETTINGS'}</button></form>;
 }
 
 function AnalyticsPanel({ stats, systemStatus }) {

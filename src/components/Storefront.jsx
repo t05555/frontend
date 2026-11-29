@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ShoppingCart, Menu, X, ChevronRight, ChevronLeft, Star, Truck, ShieldCheck, Phone, Mail, MapPin } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, ChevronRight, ChevronLeft, ChevronDown, Star, Truck, ShieldCheck, Phone, Mail, MapPin } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
+import ReviewsSection from './ReviewsSection.jsx';
 import '../contact.css';
 import { apiUrl } from '../api.js';
 
 const formatPrice = (price) => `$${Number(price || 0).toFixed(2)}`;
 const bowlingBallWeights = ['10', '11', '12', '13', '14', '15', '16'];
+const defaultAboutText = "BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.";
 
 export function isBowlingBall(product) {
   return [product.categoryName, product.subcategoryName, product.category?.name, product.subcategory?.name]
@@ -16,21 +18,36 @@ export function productWeightOptions(product) {
   return isBowlingBall(product) ? bowlingBallWeights : product.weightOptions || [];
 }
 
-function Header({ cart, onSearch, search, settings }) {
+function Header({ cart, onSearch, search, categories }) {
   const [open, setOpen] = useState(false);
+  const topCategories = categories.filter((category) => !category.parent);
+  function navigateToCategory(category, subcategory) {
+    const path = [category.name, subcategory?.name].filter(Boolean).map(encodeURIComponent).join('/');
+    location.hash = `#category/${path}`;
+    setOpen(false);
+  }
+
   return <div className="site-header-sticky">
-    {(settings.phone || settings.email || settings.address) && <div className="store-contact-bar">
-      {settings.phone && <a href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}><Phone/> {settings.phone}</a>}
-      {settings.email && <a href={`mailto:${settings.email}`}><Mail/> {settings.email}</a>}
-      {settings.address && <span><MapPin/> {settings.address}</span>}
-    </div>}
     <header className="bowling-nav">
       <button className="brand" onClick={() => { location.hash = ''; }}><SiteLogo className="header-logo" /></button>
       <button className="menu-trigger" onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}<span>MENU</span></button>
       <form className="search navbar-search" onSubmit={(event) => event.preventDefault()}><Search/><input aria-label="Search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search bowling balls, shoes, bags and accessories"/><button type="submit" aria-label="Submit search"><Search/></button></form>
       <div className="actions"><button className="icon cart" aria-label="Cart" onClick={() => { location.hash = '#checkout'; }}><ShoppingCart/><b>{cart}</b></button></div>
     </header>
-    <nav className={open ? 'open bowling-nav-menu' : 'bowling-nav-menu'}><button onClick={() => location.hash = '#category/Bowling Balls'}>Bowling Balls <ChevronRight/></button><button onClick={() => location.hash = '#category/Accessories'}>Accessories <ChevronRight/></button><button onClick={() => location.hash = '#category/Accessories/Bowling Bags'}>Bowling Bags <ChevronRight/></button><button onClick={() => location.hash = '#category/Accessories/Bowling Shoes'}>Bowling Shoes <ChevronRight/></button><button onClick={() => location.hash = '#new-arrivals'}>New Arrivals</button><button onClick={() => location.hash = '#category/Accessories'}>Deals</button></nav>
+    <nav className={open ? 'open bowling-nav-menu' : 'bowling-nav-menu'} aria-label="Shop categories">
+      {topCategories.map((category) => {
+        const subcategories = categories.filter((item) => String(item.parent?._id || item.parent) === String(category._id));
+        return <div className="nav-category-group" key={category._id}>
+          <button type="button" onClick={() => navigateToCategory(category)} aria-haspopup={subcategories.length ? 'true' : undefined}>
+            {category.name}{subcategories.length > 0 && <ChevronDown aria-hidden="true" />}
+          </button>
+          {subcategories.length > 0 && <div className="nav-subcategory-list">
+            {subcategories.map((subcategory) => <button type="button" key={subcategory._id} onClick={() => navigateToCategory(category, subcategory)}>{subcategory.name}</button>)}
+          </div>}
+        </div>;
+      })}
+      <button type="button" onClick={() => { location.hash = '#new-arrivals'; setOpen(false); }}>New Arrivals</button>
+    </nav>
   </div>;
 }
 
@@ -170,7 +187,7 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
   const [data, setData] = useState({ homepage: [], newArrivals: [], featured: [], bestSellers: [], accessories: [], balls: [], shoes: [], bags: [], brands: [], categories: [] });
   const [catalog, setCatalog] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
-  const [settings, setSettings] = useState({ phone: '', email: '', address: '' });
+  const [settings, setSettings] = useState({ phone: '', email: '', address: '', aboutText: defaultAboutText });
   const [infoProductId, setInfoProductId] = useState('');
 
   useEffect(() => {
@@ -197,7 +214,7 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
   ];
   const heroEnabled = homeSection('hero')?.enabled !== false;
 
-  return <><Header cart={cartCount} onSearch={setSearch} search={search} settings={settings} /><main>
+  return <><Header cart={cartCount} onSearch={setSearch} search={search} categories={data.categories} /><main>
     {heroEnabled && <section className="hero"><div className="hero-copy"><span>NEW SEASON COLLECTION</span><h1>{slides[slide].title}</h1><p>{slides[slide].subtitle}</p><button onClick={() => { if (slides[slide].buttonUrl) location.hash = slides[slide].buttonUrl; }}>{slides[slide].buttonText || 'SHOP NOW'} <ChevronRight/></button></div>{slides[slide].imageUrl ? <div className="hero-orbit"><img className="hero-banner-image" src={slides[slide].imageUrl} alt={slides[slide].title}/></div> : <div className="hero-orbit"><div className="giant-ball"><div className="ball-holes"><i/><i/><i/></div></div></div>}<button className="slider prev" onClick={() => setSlide(slide ? 0 : 1)}><ChevronLeft/></button><button className="slider next" onClick={() => setSlide(slide ? 0 : 1)}><ChevronRight/></button></section>}
     <section className="trust"><span><Truck/> FAST, INSURED SHIPPING</span><span><ShieldCheck/> 100% FACTORY FIRST QUALITY</span><span><Star/> PBA & PWBA TRUSTED</span></section>
     {search && <CatalogSection title="Search results" eyebrow="STORE SEARCH" products={searchResults} setCart={setCart} showViewAll={false} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
@@ -207,16 +224,18 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
     {homeSection('featured')?.enabled !== false && <CatalogSection title={homeSection('featured')?.title || 'FEATURED BOWLING BALLS'} eyebrow="PRO SHOP PICKS" products={data.featured.length ? data.featured : data.balls} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('brands')?.enabled !== false && data.brands.length > 0 && <section className="catalog brand-section"><div className="section-title"><div><span>TOP MANUFACTURERS</span><h2>{homeSection('brands')?.title || 'SHOP BY BRAND'}</h2></div></div><div className="brand-grid">{data.brands.map((brand) => <button key={brand._id} onClick={() => { location.hash = `#brand/${encodeURIComponent(brand.name)}`; }}><span className="taxonomy-mark">{brand.logoUrl ? <img src={brand.logoUrl} alt=""/> : <span>{brand.name.slice(0,1)}</span>}</span><strong>{brand.name}</strong></button>)}</div></section>}
     {homeSection('accessories')?.enabled !== false && <CatalogSection title={homeSection('accessories')?.title || 'BOWLING ACCESSORIES'} eyebrow="COMPLETE YOUR GAME" products={data.accessories} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
-    {homeSection('promotions')?.enabled !== false && <section className="promo"><div><span>MEMBER EXCLUSIVE</span><h2>ENJOY ADDED SAVINGS<br/>AND FREE SHIPPING</h2><button>EXPLORE MEMBERSHIP</button></div><div className="lane-art">🎳</div></section>}
+    {homeSection('promotions')?.enabled !== false && <section className="promo"><div><span>{homeSection('promotions')?.subtitle || 'MEMBER EXCLUSIVE'}</span><h2>{homeSection('promotions')?.title || <>ENJOY ADDED SAVINGS<br/>AND FREE SHIPPING</>}</h2><button onClick={() => { if (homeSection('promotions')?.buttonUrl) location.hash = homeSection('promotions').buttonUrl; }}>{homeSection('promotions')?.buttonText || 'EXPLORE MEMBERSHIP'}</button></div>{homeSection('promotions')?.imageUrl ? <img className="promo-image" src={homeSection('promotions').imageUrl} alt={homeSection('promotions')?.title || 'Promotion'} /> : <div className="lane-art">🎳</div>}</section>}
     {homeSection('bestSellers')?.enabled !== false && <CatalogSection title={homeSection('bestSellers')?.title || 'BEST SELLERS'} eyebrow="MOST POPULAR" products={data.bestSellers} setCart={setCart} sale quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('bowlingShoes')?.enabled !== false && <CatalogSection title={homeSection('bowlingShoes')?.title || 'BOWLING SHOES'} eyebrow={homeSection('bowlingShoes')?.subtitle || 'FOOTWEAR'} products={data.shoes} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('bowlingBags')?.enabled !== false && <CatalogSection title={homeSection('bowlingBags')?.title || 'BOWLING BAGS'} eyebrow={homeSection('bowlingBags')?.subtitle || 'GEAR STORAGE'} products={data.bags} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
+    <AboutSection text={settings.aboutText || defaultAboutText} />
+    <ReviewsSection />
   </main><Footer settings={settings} /><QuickBuyBar selection={quickBuySelection} onBuy={onQuickBuy} onClear={onClearQuickBuy} />{infoProductId && <ProductInfoModal productId={infoProductId} onClose={() => setInfoProductId('')} />}</>;
 }
 
 function Footer({ settings }) {
   return <footer>
-    <div className="footer-brand"><SiteLogo className="footer-logo" /><h3>FOR THE LOVE OF BOWLING</h3><p>100% Factory First Quality Products. No Seconds or Blems.</p></div>
+    <div className="footer-brand"><SiteLogo className="footer-logo" src="/snapshots/logo/logo-footer-dark.png" /><h3>FOR THE LOVE OF BOWLING</h3><p>100% Factory First Quality Products. No Seconds or Blems.</p></div>
     <div>
       <h4>SHOP</h4>
       <p>Bowling Balls</p>
@@ -231,11 +250,6 @@ function Footer({ settings }) {
       <a href="#help/protection">Protection Plans</a>
     </div>
     <div>
-      <h4>ABOUT US</h4>
-      <p>BowlersX Pro Shop is your trusted source for quality bowling balls, shoes, bags, and accessories.</p>
-      <p>We are committed to providing 100% factory first quality products for every bowler.</p>
-    </div>
-    <div>
       <h4>CONTACT US</h4>
       {settings.phone && <a className="footer-contact-link" href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}><Phone/> {settings.phone}</a>}
       {settings.email && <a className="footer-contact-link" href={`mailto:${settings.email}`}><Mail/> {settings.email}</a>}
@@ -247,6 +261,17 @@ function Footer({ settings }) {
     </div>
     <div className="copyright">© 2026 BOWLER X PRO SHOP, LLC · ALL RIGHTS RESERVED</div>
   </footer>;
+}
+
+function AboutSection({ text }) {
+  const paragraphs = String(text || defaultAboutText).split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  return <section className="about-section" id="about-us" aria-labelledby="about-us-heading">
+    <div className="about-section-inner">
+      <span>ABOUT BOWLERX</span>
+      <h2 id="about-us-heading">ABOUT US</h2>
+      <div className="about-section-copy">{paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+    </div>
+  </section>;
 }
 
 export function HelpPage({ topic }) {

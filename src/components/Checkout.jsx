@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, ShoppingCart, Trash2, Truck, ShieldCheck, Copy, Check } from 'lucide-react';
+import { ChevronRight, ShoppingCart, Trash2, Truck, ShieldCheck, Copy, Check, MessageCircle } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
 import { apiUrl } from '../api.js';
 
@@ -18,8 +18,9 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const [form, setForm] = useState({
-    email:'', firstName:'', lastName:'', company:'', address:'', apartment:'', city:'', state:'', zip:'', country:'United States', phone:'', paymentMethod:'paypal', saveAddress:false,
+    email:'', firstName:'', lastName:'', company:'', address:'', apartment:'', city:'', state:'', zip:'', country:'United States', phone:'', paymentMethod:'', saveAddress:false,
   });
 
   const subtotal = useMemo(() => checkoutItems.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0), [checkoutItems]);
@@ -66,10 +67,12 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
   }
 
   async function copyOrderCode(code) {
+    setCopied(false);
+    setCopyError('');
+    let copySucceeded = false;
     try {
       await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      copySucceeded = true;
     } catch {
       const input = document.createElement('textarea');
       input.value = code;
@@ -77,15 +80,26 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
       input.style.position = 'absolute';
       input.style.left = '-9999px';
       document.body.appendChild(input);
-      input.select();
-      try { document.execCommand('copy'); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch {}
-      document.body.removeChild(input);
+      try {
+        input.select();
+        copySucceeded = document.execCommand('copy');
+      } catch {
+        copySucceeded = false;
+      } finally {
+        document.body.removeChild(input);
+      }
     }
+    if (copySucceeded) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else setCopyError('Could not copy automatically. Select the order code above and copy it manually.');
   }
 
   if (stage === 'complete' && complete) {
     const orderCode = String(complete._id || '').slice(-8).toUpperCase();
-    return <main className="checkout-page"><div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div><CheckoutSteps current={2}/><div className="order-complete order-code-complete"><div className="complete-icon">✓</div><span>ORDER PLACED SUCCESSFULLY</span><h1>Thank you for your order!</h1><p className="complete-email">Copy your order code and paste to livechat to proceed.</p><div className="order-code-box"><small>ORDER CODE</small><strong>{orderCode}</strong></div><button type="button" className="copy-order-code" onClick={() => copyOrderCode(orderCode)}>{copied ? <Check /> : <Copy />} {copied ? 'COPIED' : 'COPY ORDER CODE'}</button><p className="order-code-hint">Copy your order code and paste to livechat to proceed.</p><button type="button" onClick={() => { location.hash = ''; }}>CONTINUE SHOPPING</button></div></main>;
+    const whatsappMessage = `Hi BowlersX, I placed order #${orderCode} for ${money(complete.total)}. Please help me continue with payment and shipping.`;
+    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
+    return <main className="checkout-page"><div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div><CheckoutSteps current={2}/><div className="order-complete order-code-complete"><div className="complete-icon">✓</div><span>ORDER PLACED SUCCESSFULLY</span><h1>Thank you for your order!</h1><p className="complete-email">Choose how you would like to continue with your order.</p><div className="order-code-box"><small>ORDER CODE</small><strong>{orderCode}</strong></div><div className="order-handoff-actions"><a className="whatsapp-order-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle /> CONTINUE ON WHATSAPP</a><button type="button" className="copy-order-code" onClick={() => copyOrderCode(orderCode)}>{copied ? <Check /> : <Copy />} {copied ? 'COPIED' : 'COPY CODE FOR LIVE CHAT'}</button></div>{copyError && <p className="order-code-copy-error" role="alert">{copyError}</p>}<p className="order-code-hint">WhatsApp opens with your order code, or copy it and paste it into live chat.</p><button type="button" onClick={() => { location.hash = ''; }}>CONTINUE SHOPPING</button></div></main>;
   }
   const shippingLabel = !checkoutItems.length ? 'FREE' : (shippingReady ? (shippingCost ? money(shippingCost) : 'FREE') : 'Calculated after shipping address');
   const orderSummary = (
@@ -93,20 +107,36 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
   );
 
   if (stage === 'details') {
-    return <main className="checkout-page"><div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div><CheckoutSteps current={1}/><form className="checkout-layout checkout-details-layout" onSubmit={submitOrder}>
-      {error && <div className="checkout-error checkout-error-block">{error}</div>}
-      <div className="checkout-form checkout-form-block checkout-contact-block">
-        <div className="checkout-section"><div className="checkout-heading"><span>1</span><h2>Contact information</h2></div><label>Email address<input required type="email" value={form.email} onChange={(e)=>update('email',e.target.value)} placeholder="you@example.com" /></label><label><input type="checkbox" checked={form.saveAddress} onChange={(e)=>update('saveAddress',e.target.checked)} /> Keep me updated about my order</label></div>
+    return <main className="checkout-page">
+      <div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div>
+      <CheckoutSteps current={1}/>
+      <div className="checkout-layout checkout-details-layout">
+        <form className="checkout-form checkout-main-form" onSubmit={submitOrder}>
+          {error && <div className="checkout-error checkout-error-block" role="alert">{error}</div>}
+          <div className="checkout-section">
+            <div className="checkout-heading"><span>1</span><h2>Contact information</h2></div>
+            <label>Email address<input required type="email" value={form.email} onChange={(e)=>update('email',e.target.value)} placeholder="you@example.com" /></label>
+            <label><input type="checkbox" checked={form.saveAddress} onChange={(e)=>update('saveAddress',e.target.checked)} /> Keep me updated about my order</label>
+          </div>
+          <div className="checkout-section">
+            <div className="checkout-heading"><span>2</span><h2>Shipping address</h2></div>
+            <div className="checkout-grid"><label>First name<input required value={form.firstName} onChange={(e)=>update('firstName',e.target.value)} /></label><label>Last name<input required value={form.lastName} onChange={(e)=>update('lastName',e.target.value)} /></label></div>
+            <label>Company (optional)<input value={form.company} onChange={(e)=>update('company',e.target.value)} /></label>
+            <label>Street address<input required value={form.address} onChange={(e)=>update('address',e.target.value)} placeholder="Street address" /></label>
+            <label>Apartment, suite, etc. (optional)<input value={form.apartment} onChange={(e)=>update('apartment',e.target.value)} /></label>
+            <div className="checkout-grid"><label>City<input required value={form.city} onChange={(e)=>update('city',e.target.value)} /></label><label>State<input required value={form.state} onChange={(e)=>update('state',e.target.value)} /></label></div>
+            <div className="checkout-grid"><label>Country<select value={form.country} onChange={(e)=>update('country',e.target.value)}><option>United States</option><option>Canada</option><option>United Kingdom</option><option>Australia</option><option>Germany</option><option>France</option><option>Italy</option><option>Spain</option><option>Netherlands</option><option>Mexico</option><option>Brazil</option><option>Japan</option><option>South Korea</option><option>India</option><option>Nigeria</option><option>South Africa</option><option>United Arab Emirates</option><option>Saudi Arabia</option><option>New Zealand</option><option>Other</option></select></label><label>Phone number<input required type="tel" value={form.phone} onChange={(e)=>update('phone',e.target.value)} /></label></div>
+          </div>
+          <div className="checkout-section">
+            <div className="checkout-heading"><span>3</span><h2>Payment method</h2></div>
+            <label>Select payment method<select required value={form.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}><option value="" disabled>Select a payment method</option><option value="paypal">PayPal</option><option value="cashapp">Cash App</option><option value="chime">Chime</option><option value="zelle">Zelle</option></select></label>
+            <div className="checkout-payment-note"><ShieldCheck/><p><b>Payment is arranged after order confirmation.</b><br/>Our team will contact you using the details above to confirm your order and arrange payment via your selected method.</p></div>
+          </div>
+          <button className="place-order-button" type="submit" disabled={submitting || !checkoutItems.length}>{submitting?'PLACING ORDER...':'PLACE ORDER'}</button>
+        </form>
+        {orderSummary}
       </div>
-      {orderSummary}
-      <div className="checkout-form checkout-form-block checkout-shipping-block">
-        <div className="checkout-section"><div className="checkout-heading"><span>2</span><h2>Shipping address</h2></div><div className="checkout-grid"><label>First name<input required value={form.firstName} onChange={(e)=>update('firstName',e.target.value)} /></label><label>Last name<input required value={form.lastName} onChange={(e)=>update('lastName',e.target.value)} /></label></div><label>Company (optional)<input value={form.company} onChange={(e)=>update('company',e.target.value)} /></label><label>Street address<input required value={form.address} onChange={(e)=>update('address',e.target.value)} placeholder="Street address" /></label><label>Apartment, suite, etc. (optional)<input value={form.apartment} onChange={(e)=>update('apartment',e.target.value)} /></label><div className="checkout-grid"><label>City<input required value={form.city} onChange={(e)=>update('city',e.target.value)} /></label><label>State<input required value={form.state} onChange={(e)=>update('state',e.target.value)} /></label></div><div className="checkout-grid"><label>Country<select value={form.country} onChange={(e)=>update('country',e.target.value)}><option>United States</option><option>Canada</option><option>United Kingdom</option><option>Australia</option><option>Germany</option><option>France</option><option>Italy</option><option>Spain</option><option>Netherlands</option><option>Mexico</option><option>Brazil</option><option>Japan</option><option>South Korea</option><option>India</option><option>Nigeria</option><option>South Africa</option><option>United Arab Emirates</option><option>Saudi Arabia</option><option>New Zealand</option><option>Other</option></select></label><label>Phone number<input required type="tel" value={form.phone} onChange={(e)=>update('phone',e.target.value)} /></label></div></div>
-      </div>
-      <div className="checkout-form checkout-form-block checkout-payment-block">
-        <div className="checkout-section"><div className="checkout-heading"><span>3</span><h2>Payment method</h2></div><label>Preferred payment method<select required value={form.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}><option value="paypal">PayPal</option><option value="cashapp">Cash App</option><option value="chime">Chime</option><option value="zelle">Zelle</option></select></label><div className="checkout-payment-note"><ShieldCheck/><p><b>Payment is arranged after order confirmation.</b><br/>Our team will contact you using the details above to confirm your order and arrange payment via your selected method.</p></div></div>
-        <button className="place-order-button" type="submit" disabled={submitting || !checkoutItems.length}>{submitting?'PLACING ORDER...':'PLACE ORDER'}</button>
-      </div>
-    </form></main>;
+    </main>;
   }
 
   const cartSummary = (
