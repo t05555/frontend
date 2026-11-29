@@ -183,6 +183,7 @@ export default function Admin() {
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
   const [ordersError, setOrdersError] = useState('');
+  const [ordersRefreshing, setOrdersRefreshing] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
@@ -201,11 +202,21 @@ export default function Admin() {
   async function load() {
     if (!token) return;
     try {
-      const [statsData, productsData, brandsData, categoriesData, ordersData, customersData] = await Promise.all([
+      const [statsData, productsData, brandsData, categoriesData, orderResult, customerResult] = await Promise.all([
         api('/api/admin/dashboard', {}, token), api('/api/admin/products', {}, token), api('/api/admin/brands', {}, token),
-        api('/api/admin/categories', {}, token), api('/api/admin/orders', {}, token).catch(() => []), api('/api/admin/customers', {}, token).catch(() => []),
+        api('/api/admin/categories', {}, token),
+        api('/api/admin/orders', {}, token).then((data) => ({ data })).catch((error) => ({ error })),
+        api('/api/admin/customers', {}, token).then((data) => ({ data })).catch((error) => ({ error })),
       ]);
-      setStats(statsData); setProducts(productsData); setBrands(brandsData); setCategories(categoriesData); setOrders(ordersData); setCustomers(customersData);
+      setStats(statsData); setProducts(productsData); setBrands(brandsData); setCategories(categoriesData);
+      if (Array.isArray(orderResult.data)) {
+        setOrders(orderResult.data);
+        setOrdersError('');
+      } else {
+        setOrders([]);
+        setOrdersError(orderResult.error?.message || 'The server returned an invalid orders response.');
+      }
+      setCustomers(Array.isArray(customerResult.data) ? customerResult.data : []);
     } catch { sessionStorage.removeItem('bowlerx-admin-token'); setToken(''); }
   }
   useEffect(() => { load(); }, [token]);
@@ -267,6 +278,21 @@ export default function Admin() {
     const matchesInventory = active !== 'Inventory' || product.availability === 'out_of_stock' || product.availability === 'low_stock' || Number(product.stock || 0) <= 5;
     return matchesSearch && matchesCategory && matchesShoes && matchesBags && matchesAccessories && matchesNew && matchesFilter && matchesBrand && matchesCategoryFilter && matchesAvailability && matchesInventory;
   });
+
+  async function reloadOrders() {
+    setOrdersRefreshing(true);
+    setOrdersError('');
+    try {
+      const latestOrders = await api('/api/admin/orders', {}, token);
+      if (!Array.isArray(latestOrders)) throw new Error('The server returned an invalid orders response.');
+      setOrders(latestOrders);
+      setStats((current) => ({ ...current, orderCount: latestOrders.length }));
+    } catch (error) {
+      setOrdersError(error.message);
+    } finally {
+      setOrdersRefreshing(false);
+    }
+  }
 
   async function deleteProduct(product) {
     if (!window.confirm(`Delete “${product.name}”? This will also remove its R2 images.`)) return;
@@ -334,6 +360,7 @@ export default function Admin() {
   {active === 'Categories' && <ManagementList title="Categories" items={categories} token={token} type="categories" onRefresh={load} />}
   {active === 'Orders' && <>
     {ordersError && <p className="order-chat-error" role="alert">Could not update orders: {ordersError}</p>}
+    <div className="table-toolbar"><h2>Orders ({orders.length})</h2><button type="button" className="primary-button" onClick={reloadOrders} disabled={ordersRefreshing}>{ordersRefreshing ? 'REFRESHING...' : 'REFRESH ORDERS'}</button></div>
     <div className="admin-table"><table>
       <thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
       <tbody>{orders.map((order) => <tr key={order._id}>
@@ -343,10 +370,10 @@ export default function Admin() {
         <td><select value={order.status || 'Processing'} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td>
         <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td>
         <td><div className="row-actions">
-          {getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)} title="Email customer" aria-label={`Email customer for order ${String(order._id).slice(-8).toUpperCase()}`}><Mail /></a>}
-          {getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer" title="WhatsApp customer" aria-label={`WhatsApp customer for order ${String(order._id).slice(-8).toUpperCase()}`}><MessageCircle /></a>}
-          <button type="button" title="Open order details" aria-label={`Open order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => setSelectedOrder(order)}><Eye /></button>
-          <button type="button" title="Delete order" aria-label={`Delete order ${String(order._id).slice(-8).toUpperCase()}`} onClick={() => deleteOrder(order)}><Trash2 /></button>
+          {getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)} aria-label={`Email customer for order ${String(order._id).slice(-8).toUpperCase()}`}><Mail /> EMAIL</a>}
+          {getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp customer for order ${String(order._id).slice(-8).toUpperCase()}`}><MessageCircle /> WHATSAPP</a>}
+          <button type="button" className="order-row-action" onClick={() => setSelectedOrder(order)}><Eye /> OPEN</button>
+          <button type="button" className="order-row-action delete-order-row-action" onClick={() => deleteOrder(order)}><Trash2 /> DELETE</button>
         </div></td>
       </tr>)}</tbody>
     </table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div>
