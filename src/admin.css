@@ -34,3 +34,4 @@
   .order-detail-actions a,.order-detail-actions button { flex: 1 1 100%; }
   .order-detail-actions .order-delete-button { margin-left: 0; }
 }
+.review-admin-card-actions .delete-review-button { border-color: #fecdca; background: #fef3f2; color: #b42318; }

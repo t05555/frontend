@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Edit3, Star, X } from 'lucide-react';
+import { Check, Edit3, Star, Trash2, X } from 'lucide-react';
 import { apiUrl } from '../api.js';
 
 const emptyReview = { name: '', rating: '5', avatar: 'neutral', text: '', status: 'approved' };
@@ -98,6 +98,23 @@ export default function ReviewManager({ token }) {
     }
   }
 
+  async function deleteReview(review) {
+    if (!window.confirm(`Permanently delete the review from ${review.name}?`)) return;
+    setError('');
+    setNotice('');
+    try {
+      await request(`/api/admin/reviews/${review._id}`, { method: 'DELETE' }, token);
+      setReviews((current) => current.filter((item) => item._id !== review._id));
+      if (editingId === review._id) {
+        setEditingId('');
+        setForm(emptyReview);
+      }
+      setNotice('Review deleted.');
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
   return <div className="review-admin-page">
     <p className="review-admin-intro">Customer submissions stay hidden from the storefront until approved. Reviews created by an admin are approved by default.</p>
     <form className="review-admin-form" onSubmit={saveReview}>
@@ -131,6 +148,7 @@ export default function ReviewManager({ token }) {
           <button type="button" onClick={() => editReview(review)}><Edit3 /> EDIT</button>
           {review.status !== 'approved' && <button type="button" className="approve-review-button" onClick={() => setStatus(review, 'approved')}><Check /> APPROVE &amp; PUBLISH</button>}
           {review.status !== 'rejected' && <button type="button" className="reject-review-button" onClick={() => setStatus(review, 'rejected')}><X /> REJECT</button>}
+          <button type="button" className="delete-review-button" onClick={() => deleteReview(review)}><Trash2 /> DELETE</button>
         </div>
       </article>)}
     </section>

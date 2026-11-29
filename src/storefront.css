@@ -307,6 +307,7 @@ footer { grid-template-columns: 2fr 1fr 1fr 1.5fr; }
 .review-avatar-neutral { background: #e8eef5; color: #334155; }
 .review-stars { display: flex; gap: 3px; margin: 12px 0; color: #d9ad43; }
 .review-stars svg { width: 16px; height: 16px; }
+.review-stars .is-filled { fill: currentColor; }
 .review-stars .is-empty { color: #d1d5db; }
 .review-card > p { margin: 0; color: #475467; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reviews-message { margin: 0; padding: 22px; border: 1px solid #e3e8ef; border-radius: 8px; background: #fff; color: #667085; text-align: center; }
