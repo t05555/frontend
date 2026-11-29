@@ -362,19 +362,13 @@ export default function Admin() {
     {ordersError && <p className="order-chat-error" role="alert">Could not update orders: {ordersError}</p>}
     <div className="table-toolbar"><h2>Orders ({orders.length})</h2><button type="button" className="primary-button" onClick={reloadOrders} disabled={ordersRefreshing}>{ordersRefreshing ? 'REFRESHING...' : 'REFRESH ORDERS'}</button></div>
     <div className="admin-table"><table>
-      <thead><tr><th>Order Code</th><th>Customer / delivery</th><th>Total / payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Order / actions</th><th>Customer / contact</th><th>Total / payment</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>{orders.map((order) => <tr key={order._id}>
-        <td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small></td>
-        <td><strong>{order.customer || 'Customer'}</strong><small>{order.email || 'No email'}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small></td>
+        <td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small><div className="row-actions order-row-actions"><button type="button" className="order-row-action" onClick={() => setSelectedOrder(order)}><Eye /> OPEN</button><button type="button" className="order-row-action delete-order-row-action" onClick={() => deleteOrder(order)}><Trash2 /> DELETE</button></div></td>
+        <td><strong>{order.customer || 'Customer'}</strong><small>{order.email || 'No email'}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small><div className="order-contact-links">{getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)}><Mail /> EMAIL</a>}{getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer"><MessageCircle /> WHATSAPP</a>}</div></td>
         <td>${Number(order.total || 0).toFixed(2)}<small>{order.paymentMethod || 'Payment method not set'}</small></td>
         <td><select value={order.status || 'Processing'} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td>
         <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td>
-        <td><div className="row-actions">
-          {getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)} aria-label={`Email customer for order ${String(order._id).slice(-8).toUpperCase()}`}><Mail /> EMAIL</a>}
-          {getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp customer for order ${String(order._id).slice(-8).toUpperCase()}`}><MessageCircle /> WHATSAPP</a>}
-          <button type="button" className="order-row-action" onClick={() => setSelectedOrder(order)}><Eye /> OPEN</button>
-          <button type="button" className="order-row-action delete-order-row-action" onClick={() => deleteOrder(order)}><Trash2 /> DELETE</button>
-        </div></td>
       </tr>)}</tbody>
     </table>{orders.length === 0 && <div className="empty-state">No orders yet</div>}</div>
   </>}

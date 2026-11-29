@@ -26,9 +26,11 @@
 .order-detail-actions .whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .order-detail-actions .order-delete-button { margin-left: auto; border-color: #fecdca; background: #fef3f2; color: #b42318; }
 .order-contact-unavailable { color: #98a2b3; font-size: 11px; }
-.row-actions .order-row-contact { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; font-size: 10px; font-weight: 800; text-decoration: none; }
-.row-actions .order-row-contact svg { width: 14px; height: 14px; }
-.row-actions .order-row-contact.whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.order-row-actions { margin-top: 5px; }
+.order-contact-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.row-actions .order-row-contact,.order-contact-links .order-row-contact { display: inline-flex; min-height: 32px; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; font-size: 10px; font-weight: 800; text-decoration: none; }
+.row-actions .order-row-contact svg,.order-contact-links .order-row-contact svg { width: 14px; height: 14px; }
+.row-actions .order-row-contact.whatsapp-action,.order-contact-links .order-row-contact.whatsapp-action { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .row-actions .order-row-action { display: inline-flex; width: auto; min-width: 64px; height: 32px; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; font-size: 10px; font-weight: 800; }
 .row-actions .order-row-action svg { width: 14px; height: 14px; }
 .row-actions .delete-order-row-action { border-color: #fecdca; background: #fef3f2; color: #b42318; }
