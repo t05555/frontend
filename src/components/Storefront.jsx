@@ -9,6 +9,48 @@ const formatPrice = (price) => `$${Number(price || 0).toFixed(2)}`;
 const bowlingBallWeights = ['10', '11', '12', '13', '14', '15', '16'];
 const defaultAboutText = "BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.";
 
+export function sortProducts(products, sortBy) {
+  const sorted = [...(Array.isArray(products) ? products : [])];
+  const priceOf = (product) => {
+    const price = Number(product.price);
+    return Number.isFinite(price) ? price : 0;
+  };
+  const brandOf = (product) => {
+    if (product.brandName) return String(product.brandName).trim();
+    if (typeof product.brand === 'string') return product.brand.trim();
+    return String(product.brand?.name || '').trim();
+  };
+  if (sortBy === 'price-asc') return sorted.sort((a, b) => priceOf(a) - priceOf(b));
+  if (sortBy === 'price-desc') return sorted.sort((a, b) => priceOf(b) - priceOf(a));
+  if (sortBy === 'name-asc') return sorted.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
+  if (sortBy === 'name-desc') return sorted.sort((a, b) => String(b.name || '').localeCompare(String(a.name || ''), undefined, { sensitivity: 'base' }));
+  if (sortBy === 'brand-asc' || sortBy === 'brand-desc') {
+    const direction = sortBy === 'brand-asc' ? 1 : -1;
+    return sorted.sort((a, b) => {
+      const brandA = brandOf(a);
+      const brandB = brandOf(b);
+      if (!brandA && brandB) return 1;
+      if (brandA && !brandB) return -1;
+      return brandA.localeCompare(brandB, undefined, { sensitivity: 'base' }) * direction;
+    });
+  }
+  return sorted;
+}
+
+export function ProductSort({ value, onChange }) {
+  return <label className="product-sort-control">Sort by
+    <select aria-label="Sort products" value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="featured">Featured</option>
+      <option value="price-asc">Price: Low to High</option>
+      <option value="price-desc">Price: High to Low</option>
+      <option value="name-asc">Name: A to Z</option>
+      <option value="name-desc">Name: Z to A</option>
+      <option value="brand-asc">Brand: A to Z</option>
+      <option value="brand-desc">Brand: Z to A</option>
+    </select>
+  </label>;
+}
+
 export function isBowlingBall(product) {
   return [product.categoryName, product.subcategoryName, product.category?.name, product.subcategory?.name]
     .some((name) => String(name || '').toLowerCase().includes('ball'));
@@ -164,9 +206,11 @@ export function ProductInfoModal({ productId, onClose }) {
   </div>;
 }
 
-function CatalogSection({ title, eyebrow, products, setCart, sale, showViewAll = true, quickBuySelection, onQuickBuyToggle, onQuickBuyWeightChange, onMoreInfo }) {
+function CatalogSection({ title, eyebrow, products, setCart, sale, showViewAll = true, showSort = false, quickBuySelection, onQuickBuyToggle, onQuickBuyWeightChange, onMoreInfo }) {
+  const [sortBy, setSortBy] = useState('featured');
   if (!products?.length) return null;
-  return <section className="catalog"><div className="section-title"><div><span>{eyebrow}</span><h2>{title}</h2></div>{showViewAll && <button>VIEW ALL <ChevronRight/></button>}</div><div className="product-grid">{products.map((product) => <ProductCard key={product._id} product={product} sale={sale} add={() => setCart((value) => value + 1)} quickBuyItem={quickBuySelection[product._id]} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={onMoreInfo} />)}</div></section>;
+  const sortedProducts = sortProducts(products, sortBy);
+  return <section className="catalog"><div className="section-title"><div><span>{eyebrow}</span><h2>{title}</h2></div><div className="catalog-heading-actions">{showSort && <ProductSort value={sortBy} onChange={setSortBy} />}{showViewAll && <button>VIEW ALL <ChevronRight/></button>}</div></div><div className="product-grid">{sortedProducts.map((product) => <ProductCard key={product._id} product={product} sale={sale} add={() => setCart((value) => value + 1)} quickBuyItem={quickBuySelection[product._id]} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={onMoreInfo} />)}</div></section>;
 }
 
 export default function Storefront({ setCart, cartCount, quickBuySelection, onQuickBuyToggle, onQuickBuyWeightChange, onQuickBuy, onClearQuickBuy }) {
@@ -211,8 +255,8 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
   return <><Header cart={cartCount} onSearch={setSearch} search={search} categories={data.categories} /><main>
     {heroEnabled && <section className="hero"><div className="hero-copy"><span>NEW SEASON COLLECTION</span><h1>{slides[slide].title}</h1><p>{slides[slide].subtitle}</p><button onClick={() => { if (slides[slide].buttonUrl) location.hash = slides[slide].buttonUrl; }}>{slides[slide].buttonText || 'SHOP NOW'} <ChevronRight/></button></div>{slides[slide].imageUrl ? <div className="hero-orbit"><img className="hero-banner-image" src={slides[slide].imageUrl} alt={slides[slide].title}/></div> : <div className="hero-orbit"><div className="giant-ball"><div className="ball-holes"><i/><i/><i/></div></div></div>}<button className="slider prev" onClick={() => setSlide(slide ? 0 : 1)}><ChevronLeft/></button><button className="slider next" onClick={() => setSlide(slide ? 0 : 1)}><ChevronRight/></button></section>}
     <section className="trust"><span><Truck/> FAST, INSURED SHIPPING</span><span><ShieldCheck/> 100% FACTORY FIRST QUALITY</span><span><Star/> PBA & PWBA TRUSTED</span></section>
-    {search && <CatalogSection title="Search results" eyebrow="STORE SEARCH" products={searchResults} setCart={setCart} showViewAll={false} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
-    {!search && <CatalogSection title="SHOP ALL PRODUCTS" eyebrow="ALL PUBLISHED PRODUCTS" products={catalog} setCart={setCart} showViewAll={false} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
+    {search && <CatalogSection title="Search results" eyebrow="STORE SEARCH" products={searchResults} setCart={setCart} showViewAll={false} showSort quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
+    {!search && <CatalogSection title="SHOP ALL PRODUCTS" eyebrow="ALL PUBLISHED PRODUCTS" products={catalog} setCart={setCart} showViewAll={false} showSort quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('categories')?.enabled !== false && data.categories.length > 0 && <section className="catalog category-section"><div className="section-title"><div><span>{homeSection('categories')?.subtitle || 'EXPLORE THE PRO SHOP'}</span><h2>{homeSection('categories')?.title || 'SHOP BY CATEGORY'}</h2></div></div><div className="category-grid">{data.categories.filter((category) => !category.parent).map((category) => <button key={category._id} onClick={() => { location.hash = `#category/${encodeURIComponent(category.name)}`; }}><div>{category.imageUrl ? <img src={category.imageUrl} alt=""/> : <span>{category.name.slice(0,1)}</span>}</div><strong>{category.name}</strong></button>)}</div></section>}
     {homeSection('newArrivals')?.enabled !== false && <CatalogSection title={homeSection('newArrivals')?.title || 'NEW ARRIVALS'} eyebrow={homeSection('newArrivals')?.subtitle || 'JUST LANDED'} products={data.newArrivals} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
     {homeSection('featured')?.enabled !== false && <CatalogSection title={homeSection('featured')?.title || 'FEATURED BOWLING BALLS'} eyebrow="PRO SHOP PICKS" products={data.featured.length ? data.featured : data.balls} setCart={setCart} quickBuySelection={quickBuySelection} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={(product) => setInfoProductId(product._id)} />}
