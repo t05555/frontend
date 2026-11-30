@@ -51,6 +51,22 @@ export function ProductSort({ value, onChange }) {
   </label>;
 }
 
+export function ProductGrid({ products, sourceProducts, sortKey, className = '', renderProduct }) {
+  const [visibleCount, setVisibleCount] = useState(10);
+
+  useEffect(() => {
+    setVisibleCount(10);
+  }, [sourceProducts, sortKey]);
+
+  const visibleProducts = products.slice(0, visibleCount);
+  return <>
+    <div className={`product-grid ${className}`}>{visibleProducts.map(renderProduct)}</div>
+    {products.length > visibleProducts.length && <div className="product-show-more">
+      <button type="button" onClick={() => setVisibleCount((count) => Math.min(count + 10, products.length))}>SHOW MORE</button>
+    </div>}
+  </>;
+}
+
 export function isBowlingBall(product) {
   return [product.categoryName, product.subcategoryName, product.category?.name, product.subcategory?.name]
     .some((name) => String(name || '').toLowerCase().includes('ball'));
@@ -210,7 +226,7 @@ function CatalogSection({ title, eyebrow, products, setCart, sale, showViewAll =
   const [sortBy, setSortBy] = useState('featured');
   if (!products?.length) return null;
   const sortedProducts = sortProducts(products, sortBy);
-  return <section className="catalog"><div className="section-title"><div><span>{eyebrow}</span><h2>{title}</h2></div><div className="catalog-heading-actions">{showSort && <ProductSort value={sortBy} onChange={setSortBy} />}{showViewAll && <button>VIEW ALL <ChevronRight/></button>}</div></div><div className="product-grid">{sortedProducts.map((product) => <ProductCard key={product._id} product={product} sale={sale} add={() => setCart((value) => value + 1)} quickBuyItem={quickBuySelection[product._id]} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={onMoreInfo} />)}</div></section>;
+  return <section className="catalog"><div className="section-title"><div><span>{eyebrow}</span><h2>{title}</h2></div><div className="catalog-heading-actions">{showSort && <ProductSort value={sortBy} onChange={setSortBy} />}{showViewAll && <button>VIEW ALL <ChevronRight/></button>}</div></div><ProductGrid products={sortedProducts} sourceProducts={products} sortKey={sortBy} renderProduct={(product) => <ProductCard key={product._id} product={product} sale={sale} add={() => setCart((value) => value + 1)} quickBuyItem={quickBuySelection[product._id]} onQuickBuyToggle={onQuickBuyToggle} onQuickBuyWeightChange={onQuickBuyWeightChange} onMoreInfo={onMoreInfo} />} /></section>;
 }
 
 export default function Storefront({ setCart, cartCount, quickBuySelection, onQuickBuyToggle, onQuickBuyWeightChange, onQuickBuy, onClearQuickBuy }) {

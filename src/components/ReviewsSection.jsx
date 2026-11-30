@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Send } from 'lucide-react';
+import { Send, UserRound } from 'lucide-react';
 import { apiUrl } from '../api.js';
 
 const initialForm = { name: '', rating: '5', avatar: 'neutral', text: '' };
+const avatarLabels = { male: 'Male profile', female: 'Female profile', neutral: 'Neutral profile' };
 
 export default function ReviewsSection() {
   const [reviews, setReviews] = useState([]);
@@ -66,10 +67,16 @@ export default function ReviewsSection() {
       {!loading && loadError && <p className="reviews-message reviews-error" role="alert">{loadError}</p>}
       {!loading && !loadError && reviews.length === 0 && <p className="reviews-message">No published reviews yet. Be the first to share your experience.</p>}
       {!loading && !loadError && reviews.length > 0 && <div className="review-grid">
-        {reviews.map((review) => <article className="review-card" key={review._id}>
-          <div className="review-card-header"><strong>{review.name}</strong></div>
-          <p>{review.text}</p>
-        </article>)}
+        {reviews.map((review) => {
+          const avatar = avatarLabels[review.avatar] ? review.avatar : 'neutral';
+          return <article className="review-card" key={review._id}>
+            <div className="review-card-header">
+              <span className={`review-avatar review-avatar-${avatar}`} role="img" aria-label={avatarLabels[avatar]}><UserRound aria-hidden="true" /></span>
+              <strong>{review.name}</strong>
+            </div>
+            <p>{review.text}</p>
+          </article>;
+        })}
       </div>}
       <form className="review-submit-form" onSubmit={submitReview}>
         <div className="review-submit-heading">
