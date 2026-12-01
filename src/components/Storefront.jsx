@@ -8,6 +8,7 @@ import { apiUrl } from '../api.js';
 const formatPrice = (price) => `$${Number(price || 0).toFixed(2)}`;
 const bowlingBallWeights = ['10', '11', '12', '13', '14', '15', '16'];
 const defaultAboutText = "BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.";
+const defaultFooterText = '© 2026 BOWLER X PRO SHOP, LLC · ALL RIGHTS RESERVED';
 
 export function sortProducts(products, sortBy) {
   const sorted = [...(Array.isArray(products) ? products : [])];
@@ -235,7 +236,7 @@ export default function Storefront({ setCart, cartCount, quickBuySelection, onQu
   const [data, setData] = useState({ homepage: [], newArrivals: [], featured: [], bestSellers: [], accessories: [], balls: [], shoes: [], bags: [], brands: [], categories: [] });
   const [catalog, setCatalog] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
-  const [settings, setSettings] = useState({ phone: '', email: '', address: '', aboutText: defaultAboutText });
+  const [settings, setSettings] = useState({ phone: '', email: '', address: '', aboutText: defaultAboutText, footerText: '' });
   const [infoProductId, setInfoProductId] = useState('');
 
   useEffect(() => {
@@ -322,7 +323,7 @@ function Footer({ settings }) {
       <p className="footer-shipping-note"><Truck /> Free shipping in USA</p>
       <div className="social"><a href="https://www.facebook.com" target="_blank" rel="noreferrer">FB</a><a href="https://www.instagram.com" target="_blank" rel="noreferrer">IG</a><a href="https://www.youtube.com" target="_blank" rel="noreferrer">YT</a></div>
     </div>
-    <div className="copyright">© 2026 BOWLER X PRO SHOP, LLC · ALL RIGHTS RESERVED</div>
+    <div className="copyright">{settings.footerText || defaultFooterText}</div>
   </footer>;
 }
 

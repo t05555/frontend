@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronRight, ShoppingCart, Trash2, Truck, ShieldCheck, Copy, Check, MessageCircle } from 'lucide-react';
 import SiteLogo from './SiteLogo.jsx';
 import { apiUrl } from '../api.js';
+import { formatPaymentMethod, PAYMENT_METHOD_OPTIONS } from '../paymentMethods.js';
 
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
 
@@ -19,6 +20,8 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [whatsappSettingsError, setWhatsappSettingsError] = useState('');
   const [form, setForm] = useState({
     email:'', firstName:'', lastName:'', company:'', address:'', apartment:'', city:'', state:'', zip:'', country:'United States', phone:'', paymentMethod:'', saveAddress:false,
   });
@@ -57,6 +60,15 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
       });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Unable to place order');
       const { chatToken = '', ...order } = await response.json();
+      try {
+        const settingsResponse = await fetch(apiUrl('/api/public/settings'));
+        if (!settingsResponse.ok) throw new Error('Unable to load order WhatsApp settings.');
+        const settings = await settingsResponse.json();
+        setWhatsappNumber(String(settings.whatsappNumber || ''));
+        setWhatsappSettingsError('');
+      } catch {
+        setWhatsappSettingsError('The store WhatsApp number could not be loaded.');
+      }
       try { sessionStorage.removeItem('bowlerx-active-order-chat'); } catch {}
       setComplete(order);
       if (isDirectCheckout) setDirectItems(null);
@@ -97,9 +109,11 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
 
   if (stage === 'complete' && complete) {
     const orderCode = String(complete._id || '').slice(-8).toUpperCase();
-    const whatsappMessage = `Hi BowlersX, I placed order #${orderCode} for ${money(complete.total)}. Please help me continue with payment and shipping.`;
-    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
-    return <main className="checkout-page"><div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div><CheckoutSteps current={2}/><div className="order-complete order-code-complete"><div className="complete-icon">✓</div><span>ORDER PLACED SUCCESSFULLY</span><h1>Thank you for your order!</h1><p className="complete-email">Choose how you would like to continue with your order.</p><div className="order-code-box"><small>ORDER CODE</small><strong>{orderCode}</strong></div><div className="order-handoff-actions"><a className="whatsapp-order-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle /> CONTINUE ON WHATSAPP</a><button type="button" className="copy-order-code" onClick={() => copyOrderCode(orderCode)}>{copied ? <Check /> : <Copy />} {copied ? 'COPIED' : 'COPY CODE FOR LIVE CHAT'}</button></div>{copyError && <p className="order-code-copy-error" role="alert">{copyError}</p>}<p className="order-code-hint">WhatsApp opens with your order code, or copy it and paste it into live chat.</p><button type="button" onClick={() => { location.hash = ''; }}>CONTINUE SHOPPING</button></div></main>;
+    const paymentMethod = formatPaymentMethod(complete.paymentMethod || form.paymentMethod);
+    const whatsappMessage = `Hi BowlersX, I placed order #${orderCode} for ${money(complete.total)}.\nSelected payment method: ${paymentMethod}.\nPlease help me continue with payment and shipping.`;
+    const whatsappRecipient = whatsappNumber.replace(/\D/g, '');
+    const whatsappUrl = `https://wa.me/${whatsappRecipient}?text=${encodeURIComponent(whatsappMessage)}`;
+    return <main className="checkout-page"><div className="checkout-brand"><button onClick={() => { location.hash = ''; }}><SiteLogo className="checkout-logo" /></button></div><CheckoutSteps current={2}/><div className="order-complete order-code-complete"><div className="complete-icon">✓</div><span>ORDER PLACED SUCCESSFULLY</span><h1>Thank you for your order!</h1><p className="complete-email">Choose how you would like to continue with your order.</p><div className="order-code-box"><small>ORDER CODE</small><strong>{orderCode}</strong></div><div className="order-handoff-actions"><a className="whatsapp-order-button" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle /> CONTINUE ON WHATSAPP</a><button type="button" className="copy-order-code" onClick={() => copyOrderCode(orderCode)}>{copied ? <Check /> : <Copy />} {copied ? 'COPIED' : 'COPY CODE FOR LIVE CHAT'}</button></div>{whatsappSettingsError && <p className="order-code-copy-error" role="alert">{whatsappSettingsError} This link may open without a recipient.</p>}{copyError && <p className="order-code-copy-error" role="alert">{copyError}</p>}<p className="order-code-hint">WhatsApp opens with your order code, or copy it and paste it into live chat.</p><button type="button" onClick={() => { location.hash = ''; }}>CONTINUE SHOPPING</button></div></main>;
   }
   const shippingLabel = !checkoutItems.length ? 'FREE' : (shippingReady ? (shippingCost ? money(shippingCost) : 'FREE') : 'Calculated after shipping address');
   const orderSummary = (
@@ -129,7 +143,7 @@ export default function Checkout({ cartItems, setCartItems, setCart, directItems
           </div>
           <div className="checkout-section">
             <div className="checkout-heading"><span>3</span><h2>Payment method</h2></div>
-            <label>Select payment method<select required value={form.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}><option value="" disabled>Select a payment method</option><option value="paypal">PayPal</option><option value="cashapp">Cash App</option><option value="chime">Chime</option><option value="zelle">Zelle</option></select></label>
+            <label>Select payment method<select required value={form.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}><option value="" disabled>Select a payment method</option>{PAYMENT_METHOD_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
             <div className="checkout-payment-note"><ShieldCheck/><p><b>Payment is arranged after order confirmation.</b><br/>Our team will contact you using the details above to confirm your order and arrange payment via your selected method.</p></div>
           </div>
           <button className="place-order-button" type="submit" disabled={submitting || !checkoutItems.length}>{submitting?'PLACING ORDER...':'PLACE ORDER'}</button>

@@ -3,6 +3,7 @@ import { MessageCircle, Send, X, WifiOff } from 'lucide-react';
 import { apiUrl } from '../api.js';
 import { createChatSocket } from '../socket.js';
 import { playChatNotification } from '../utils/chatNotification.js';
+import { formatPaymentMethod } from '../paymentMethods.js';
 
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
 
@@ -292,8 +293,7 @@ export default function OrderChat({ order, conversationToken, adminToken, onClos
   const shipping = order?.shippingAddress || {};
   const customerName = [shipping.firstName, shipping.lastName].filter(Boolean).join(' ').trim() || order?.customer || '';
   const addressParts = [shipping.address, shipping.apartment, [shipping.city, shipping.state].filter(Boolean).join(', '), shipping.zip, shipping.country].map((part) => String(part || '').trim()).filter(Boolean);
-  const paymentLabels = { paypal: 'PayPal', cashapp: 'Cash App', chime: 'Chime', zelle: 'Zelle', card: 'Card', manual: 'Manual' };
-  const paymentMethod = paymentLabels[order?.paymentMethod] || order?.paymentMethod || '';
+  const paymentMethod = order?.paymentMethod ? formatPaymentMethod(order.paymentMethod) : '';
   const orderDate = order?.createdAt && !Number.isNaN(new Date(order.createdAt).getTime()) ? new Date(order.createdAt).toLocaleString() : '';
   const itemCount = orderItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
   const company = String(shipping.company || '').trim();

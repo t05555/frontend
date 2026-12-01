@@ -3,6 +3,7 @@ import { LayoutDashboard, Boxes, CircleDot, Package, Tag, Layers, ShoppingBag, U
 import SiteLogo from './SiteLogo.jsx';
 import ReviewManager from './ReviewManager.jsx';
 import { apiUrl } from '../api.js';
+import { formatPaymentMethod } from '../paymentMethods.js';
 
 const sections = [
   ['Dashboard Overview', LayoutDashboard], ['All Products', Boxes], ['Bowling Balls', CircleDot],
@@ -16,6 +17,7 @@ const navigationGroups = [
   { title: 'STORE', sections: sections.slice(9) },
 ];
 const maxProductImageBytes = 5 * 1024 * 1024;
+const defaultFooterText = '© 2026 BOWLER X PRO SHOP, LLC · ALL RIGHTS RESERVED';
 
 async function api(path, options = {}, token) {
   const response = await fetch(apiUrl(path), { ...options, headers: { ...(options.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
@@ -366,7 +368,7 @@ export default function Admin() {
       <tbody>{orders.map((order) => <tr key={order._id}>
         <td><strong>#{String(order._id).slice(-8).toUpperCase()}</strong><small>{String(order._id)}</small><div className="row-actions order-row-actions"><button type="button" className="order-row-action" onClick={() => setSelectedOrder(order)}><Eye /> OPEN</button><button type="button" className="order-row-action delete-order-row-action" onClick={() => deleteOrder(order)}><Trash2 /> DELETE</button></div></td>
         <td><strong>{order.customer || 'Customer'}</strong><small>{order.email || 'No email'}</small>{order.phone && <small>{order.phone}</small>}<small>{[order.shippingAddress?.address, order.shippingAddress?.apartment, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ')}</small><div className="order-contact-links">{getOrderEmailUrl(order) && <a className="order-row-contact" href={getOrderEmailUrl(order)}><Mail /> EMAIL</a>}{getOrderWhatsAppUrl(order) && <a className="order-row-contact whatsapp-action" href={getOrderWhatsAppUrl(order)} target="_blank" rel="noopener noreferrer"><MessageCircle /> WHATSAPP</a>}</div></td>
-        <td>${Number(order.total || 0).toFixed(2)}<small>{order.paymentMethod || 'Payment method not set'}</small></td>
+        <td>${Number(order.total || 0).toFixed(2)}<small>{order.paymentMethod ? formatPaymentMethod(order.paymentMethod) : 'Payment method not set'}</small></td>
         <td><select value={order.status || 'Processing'} onChange={(event) => updateOrderStatus(order, event.target.value)}><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></td>
         <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td>
       </tr>)}</tbody>
@@ -439,7 +441,7 @@ function OrderDetails({ order, onClose, onDelete }) {
         <div className="order-detail-grid">
           <section><h3>Customer</h3><strong>{customerName}</strong><span>{email || 'No email provided'}</span><span>{phone || 'No phone provided'}</span></section>
           <section><h3>Shipping address</h3>{addressLines.length ? addressLines.map((line, index) => <span key={index}>{line}</span>) : <span>No shipping address provided</span>}</section>
-          <section><h3>Order information</h3><span>Status: <strong>{order.status || order.orderStatus || 'Processing'}</strong></span><span>Payment: {order.paymentMethod || order.paymentType || 'Not specified'}</span><span>Placed: {orderDate ? new Date(orderDate).toLocaleString() : '—'}</span></section>
+          <section><h3>Order information</h3><span>Status: <strong>{order.status || order.orderStatus || 'Processing'}</strong></span><span>Payment: {formatPaymentMethod(order.paymentMethod || order.paymentType)}</span><span>Placed: {orderDate ? new Date(orderDate).toLocaleString() : '—'}</span></section>
         </div>
         <section className="order-detail-items">
           <h3>Items</h3>
@@ -617,12 +619,12 @@ function HomepageManager({ token }) {
 }
 
 function WebsiteSettings({ token }) {
-  const [form,setForm]=useState({storeName:'BOWLERX',phone:'',email:'',address:'',aboutText:"BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.",currency:'USD',announcement:'',footerText:'',facebookUrl:'',instagramUrl:'',youtubeUrl:''});
+  const [form,setForm]=useState({storeName:'BOWLERX',phone:'',whatsappNumber:'',email:'',address:'',aboutText:"BowlersX is a pro shop for bowlers looking for quality equipment and accessories. We offer bowling balls, shoes, bags, and more, with a commitment to 100% factory-first quality - no seconds or blems.\n\nWhether you're getting started or refining your game, our goal is to help you shop with confidence.",currency:'USD',announcement:'',footerText:defaultFooterText,facebookUrl:'',instagramUrl:'',youtubeUrl:''});
   const [saved,setSaved]=useState(false);
-  useEffect(()=>{fetch(apiUrl('/api/admin/settings'),{headers:{Authorization:`Bearer ${token}`}}).then(r=>r.ok?r.json():{}).then(data=>setForm((current)=>({...current,...data}))).catch(()=>{});},[token]);
+  useEffect(()=>{fetch(apiUrl('/api/admin/settings'),{headers:{Authorization:`Bearer ${token}`}}).then(r=>r.ok?r.json():{}).then(data=>setForm((current)=>({...current,...data,footerText:data.footerText||current.footerText}))).catch(()=>{});},[token]);
   async function save(event){event.preventDefault();await api('/api/admin/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)},token);setSaved(true);setTimeout(()=>setSaved(false),2000);}
-  const fields=[['storeName','Store name'],['phone','Phone'],['email','Email'],['address','Contact address'],['aboutText','About Us text'],['currency','Currency'],['announcement','Announcement'],['footerText','Footer text'],['facebookUrl','Facebook URL'],['instagramUrl','Instagram URL'],['youtubeUrl','YouTube URL']];
-  return <form className="settings-panel" onSubmit={save}>{fields.map(([key,label])=><label key={key}>{label}{key==='announcement'||key==='footerText'||key==='address'||key==='aboutText'?<textarea rows={key==='aboutText'?7:3} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>:<input type={key==='phone'?'tel':key==='email'?'email':'text'} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>}</label>)}<button className="primary-button" type="submit">{saved?'SAVED':'SAVE WEBSITE SETTINGS'}</button></form>;
+  const fields=[['storeName','Store name'],['phone','Phone'],['whatsappNumber','WhatsApp number for orders'],['email','Email'],['address','Contact address'],['aboutText','About Us text'],['currency','Currency'],['announcement','Announcement'],['footerText','Footer rights / copyright text'],['facebookUrl','Facebook URL'],['instagramUrl','Instagram URL'],['youtubeUrl','YouTube URL']];
+  return <form className="settings-panel" onSubmit={save}>{fields.map(([key,label])=><label key={key}>{label}{key==='announcement'||key==='footerText'||key==='address'||key==='aboutText'?<textarea rows={key==='aboutText'?7:3} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>:<input type={key==='phone'||key==='whatsappNumber'?'tel':key==='email'?'email':'text'} placeholder={key==='whatsappNumber'?'+1 555 123 4567 (include country code)':undefined} value={form[key]||''} onChange={(e)=>setForm({...form,[key]:e.target.value})}/>}</label>)}<button className="primary-button" type="submit">{saved?'SAVED':'SAVE WEBSITE SETTINGS'}</button></form>;
 }
 
 function AnalyticsPanel({ stats, systemStatus }) {
